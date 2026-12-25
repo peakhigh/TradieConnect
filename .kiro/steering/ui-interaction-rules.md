@@ -43,7 +43,7 @@ Always design UI components using **Gluestack UI primitives** and **Styled Compo
 - Do not introduce any new UI libraries.
 - Reuse components from `/app/components/UI/` and `/app/commonComponents/` before building new ones.
 - Avoid `Platform.OS` branches unless there is genuinely no cross-platform alternative (and document why).
-- Layout and spacing via NativeWind/Tailwind classes; interactive elements via Gluestack; complex custom styling via Styled Components.
+- Layout and spacing via the layout kit (`app/components/layout/`) and `StyleSheet` with theme tokens. NativeWind was removed (nothing used it and its Metro watcher crashed the bundler).
 - Every component must be responsive across phone, tablet, and web widths.
 
 ## Quick Checklist (apply on every UI change)

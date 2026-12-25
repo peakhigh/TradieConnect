@@ -47,7 +47,7 @@ export function SuburbStatRow(props: SuburbStatRowProps) {
           <View style={styles.titleRow}>
             <MapPin size={13} color={theme.colors.primary} />
             <Text style={styles.suburb} numberOfLines={1}>
-              {suburb}{postcode ? ` ${postcode}` : ''}
+              {suburb}{postcode && postcode !== suburb ? ` ${postcode}` : ''}
             </Text>
           </View>
           {(trade || typeof distanceKm === 'number') && (

@@ -111,7 +111,7 @@ export const ReviewsList: React.FC<ReviewsListProps> = ({
                   </Text>
                   <View style={styles.reviewMeta}>
                     <ReviewStars rating={r.rating} size={12} />
-                    <Text style={styles.reviewTime}>{formatTimeAgo(r.createdAt)}</Text>
+                    <Text style={styles.reviewTime}>{formatTimeAgo(r.createdAt)}{r.editedAt ? ' · edited' : ''}</Text>
                   </View>
                 </View>
               </View>

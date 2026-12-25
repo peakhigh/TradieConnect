@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useMemo } from 'react';
+import { Home, PlusCircle, History, User, MessageCircle, Bell, Settings, HelpCircle } from 'lucide-react-native';
 import CustomerDashboard from '../screens/customer/CustomerDashboard';
 import PostRequestScreen from '../screens/customer/PostRequestScreen';
 import CustomerHistoryScreen from '../screens/customer/CustomerHistoryScreen';
@@ -10,117 +10,51 @@ import ChatScreen from '../screens/chat/ChatScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import HelpScreen from '../screens/HelpScreen';
-import { Home, Plus, History, User, MessageCircle } from 'lucide-react-native';
-import WebLayout from './WebLayout';
-import BottomTabBar, { TabItem } from './BottomTabBar';
-import { AppNavigationProvider } from './NavigationContext';
+import AppShell, { ShellRoute, ShellNavItem } from './AppShell';
 import { useUser } from '../context/UserContext';
+import { useNotifications } from '../context/NotificationsContext';
 
-const WEB_SIDEBAR_BREAKPOINT = 768;
-
-const CUSTOMER_TABS: TabItem[] = [
-  { name: 'Dashboard', label: 'Home', icon: Home },
-  { name: 'PostRequest', label: 'Post', icon: Plus },
-  { name: 'History', label: 'History', icon: History },
-  { name: 'Messages', label: 'Messages', icon: MessageCircle },
-  { name: 'Profile', label: 'Profile', icon: User },
+const ROUTES: ShellRoute[] = [
+  { name: 'Dashboard', path: '/dashboard', component: CustomerDashboard, title: 'Home' },
+  { name: 'PostRequest', path: '/post-request', component: PostRequestScreen, title: 'Post a job' },
+  { name: 'History', path: '/history', component: CustomerHistoryScreen, title: 'History' },
+  { name: 'RequestDetail', path: '/request', component: RequestDetailScreen, title: 'Request', needsParams: ['requestId'], fallback: 'Dashboard' },
+  // Legacy alias used by older notifications; renders the same quotes screen.
+  { name: 'Interests', path: '/requests/interests', component: RequestDetailScreen, title: 'Request', needsParams: ['requestId'], fallback: 'Dashboard' },
+  { name: 'Messages', path: '/messages', component: ChatListScreen, title: 'Messages' },
+  { name: 'Chat', path: '/messages/chat', component: ChatScreen, title: 'Chat', needsParams: ['chatRoomId'], fallback: 'Messages', immersive: true },
+  { name: 'Profile', path: '/profile', component: CustomerProfileScreen, title: 'Profile' },
+  { name: 'Notifications', path: '/notifications', component: NotificationsScreen, title: 'Notifications' },
+  { name: 'Settings', path: '/settings', component: SettingsScreen, title: 'Settings' },
+  { name: 'Help', path: '/help', component: HelpScreen, title: 'Help & FAQ' },
 ];
 
-function renderScreen(activeRoute: string, routeParams?: any) {
-  switch (activeRoute) {
-    case 'Dashboard': return <CustomerDashboard />;
-    case 'PostRequest': return <PostRequestScreen />;
-    case 'History': return <CustomerHistoryScreen />;
-    case 'Messages': return <ChatListScreen requestId={routeParams?.requestId} />;
-    case 'Chat': return <ChatScreen chatRoomId={routeParams?.chatRoomId} otherPartyName={routeParams?.otherPartyName} />;
-    case 'Profile': return <CustomerProfileScreen />;
-    // 'Interests' is a legacy alias — it now renders the live quotes screen.
-    case 'Interests': return <RequestDetailScreen requestId={routeParams?.requestId} />;
-    case 'RequestDetail': return <RequestDetailScreen requestId={routeParams?.requestId} />;
-    case 'Notifications': return <NotificationsScreen />;
-    case 'Settings': return <SettingsScreen />;
-    case 'Help': return <HelpScreen />;
-    default: return <CustomerDashboard />;
-  }
-}
-
-// --- WEB WIDE: Sidebar layout ---
-function CustomerWebLayout() {
-  const [activeRoute, setActiveRoute] = useState('Dashboard');
-  const [routeParams, setRouteParams] = useState<any>(null);
-
-  const navContext = useMemo(() => ({
-    navigate: (screen: string, params?: any) => {
-      setActiveRoute(screen);
-      setRouteParams(params || null);
-    },
-    activeRoute,
-    routeParams,
-  }), [activeRoute, routeParams]);
-
-  return (
-    <AppNavigationProvider value={navContext}>
-      <WebLayout activeRoute={activeRoute} onNavigate={(route) => { setActiveRoute(route); setRouteParams(null); }}>
-        {renderScreen(activeRoute, routeParams)}
-      </WebLayout>
-    </AppNavigationProvider>
-  );
-}
-
-// --- MOBILE / NARROW WEB: Bottom tabs layout ---
-function CustomerMobileLayout() {
-  const [activeRoute, setActiveRoute] = useState('Dashboard');
-  const [routeParams, setRouteParams] = useState<any>(null);
-  const { unreadMessageCount } = useUser();
-
-  const navContext = useMemo(() => ({
-    navigate: (screen: string, params?: any) => {
-      setActiveRoute(screen);
-      setRouteParams(params || null);
-    },
-    activeRoute,
-    routeParams,
-  }), [activeRoute, routeParams]);
-
-  // Hide bottom tabs on Chat screen
-  const showTabs = activeRoute !== 'Chat';
-
-  const tabs = useMemo<TabItem[]>(() => CUSTOMER_TABS.map((t) =>
-    t.name === 'Messages' ? { ...t, badge: unreadMessageCount } : t
-  ), [unreadMessageCount]);
-
-  return (
-    <AppNavigationProvider value={navContext}>
-      <View style={styles.mobileContainer}>
-        <View style={styles.screenContent}>
-          {renderScreen(activeRoute, routeParams)}
-        </View>
-        {showTabs && (
-          <BottomTabBar
-            tabs={tabs}
-            activeTab={activeRoute}
-            onTabPress={(tab) => { setActiveRoute(tab); setRouteParams(null); }}
-          />
-        )}
-      </View>
-    </AppNavigationProvider>
-  );
-}
-
 export default function CustomerTabs() {
-  const { width } = useWindowDimensions();
+  const { unreadMessageCount } = useUser();
+  const { unreadCount } = useNotifications();
 
-  if (Platform.OS === 'web' && width >= WEB_SIDEBAR_BREAKPOINT) {
-    return <CustomerWebLayout />;
-  }
-  return <CustomerMobileLayout />;
+  const nav = useMemo(() => {
+    const primary: ShellNavItem[] = [
+      { route: 'Dashboard', label: 'Home', icon: Home },
+      { route: 'PostRequest', label: 'Post a job', icon: PlusCircle },
+      { route: 'History', label: 'History', icon: History },
+      { route: 'Messages', label: 'Messages', icon: MessageCircle, badge: unreadMessageCount },
+      { route: 'Profile', label: 'Profile', icon: User },
+    ];
+    const secondary: ShellNavItem[] = [
+      { route: 'Notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+      { route: 'Settings', label: 'Settings', icon: Settings },
+      { route: 'Help', label: 'Help & FAQ', icon: HelpCircle },
+    ];
+    const tabs: ShellNavItem[] = [
+      primary[0],
+      { ...primary[1], label: 'Post' },
+      primary[2],
+      primary[3],
+      primary[4],
+    ];
+    return { primary, secondary, tabs };
+  }, [unreadMessageCount, unreadCount]);
+
+  return <AppShell routes={ROUTES} home="Dashboard" roleLabel="Customer" {...nav} />;
 }
-
-const styles = StyleSheet.create({
-  mobileContainer: {
-    flex: 1,
-  },
-  screenContent: {
-    flex: 1,
-  },
-});

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Image, ScrollView, Dimensions } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, Image, ScrollView, useWindowDimensions } from 'react-native';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 interface PhotoModalProps {
@@ -16,8 +16,7 @@ export const PhotoModal: React.FC<PhotoModalProps> = ({
   initialIndex
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const screenWidth = Dimensions.get('window').width;
-  const screenHeight = Dimensions.get('window').height;
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   useEffect(() => {
     setCurrentIndex(initialIndex);

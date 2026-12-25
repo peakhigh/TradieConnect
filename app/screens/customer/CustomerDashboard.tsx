@@ -1,43 +1,50 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Image } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
+import { Plus, Search, ClipboardList, X } from 'lucide-react-native';
 import { SimpleButton as Button } from '../../components/UI/SimpleButton';
-import { Container } from '../../components/UI/Container';
-import { theme } from '../../theme/theme';
-import { createCursorStyle, createTextDecoration } from '../../theme/crossPlatform';
-import { Sparkles, MessageCircle, Plus } from 'lucide-react-native';
+import { SkeletonLoader } from '../../components/UI/SkeletonLoader';
+import { useAlert } from '../../components/UI/AlertProvider';
+import { Page, PageHeader, Card, Section } from '../../components/layout';
+import { CompleteJobModal } from '../../components/customer/CompleteJobModal';
+import {
+  AttentionList, JobRow, JobCard, JobHandlers,
+} from '../../components/customer/dashboard/JobParts';
+import {
+  buildJobs, buildAttention, sortJobs, matchesSearch,
+  JobStage, JobView, STAGE_LABELS, STAGE_ORDER, LIGHT_MODE_MAX_JOBS,
+} from '../../components/customer/dashboard/jobModel';
+import RequestDetailScreen from './RequestDetailScreen';
 import { useUser } from '../../context/UserContext';
 import { useAuth } from '../../context/AuthContext';
+import { useFetchDocs } from '../../hooks/useFetchDocs';
+import { useResponsive } from '../../hooks/useResponsive';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
-import { SkeletonLoader } from '../../components/UI/SkeletonLoader';
-import { RequestDetailsDrawer } from '../../components/UI/RequestDetailsDrawer';
+import { formatCurrency } from '../../utils/helpers';
+import { theme } from '../../theme/theme';
 
-import { PhotoModal } from '../../components/UI/PhotoModal';
-import { ThumbnailImage } from '../../components/UI/ThumbnailImage';
-import { RequestCard } from '../../components/UI/RequestCard';
-import { ImageViewer } from '../../components/UI/ImageViewer';
-import { ResultsHeader } from '../../components/UI/ResultsHeader';
-import { useAlert } from '../../components/UI/AlertProvider';
-import { CompleteJobModal } from '../../components/customer/CompleteJobModal';
+const PAGE_SIZE = 12;
+const RECENT_DONE = 10;
 
+/**
+ * Customer home. Answers "does anything need me?" first, then "where is each
+ * job at?". Customers with a few jobs get roomy cards; busy customers get a
+ * "Needs you" list plus stage tabs, and on wide screens the selected job opens
+ * in a side panel. All data comes from UserContext's existing listeners plus
+ * one small listener for recently completed jobs.
+ */
 export default function CustomerDashboard() {
   const { user, successMessage, clearSuccessMessage } = useAuth();
-  const { serviceRequests, quotes, unreadMessageCount, quotesByRequest, roomsByRequest, loading } = useUser();
+  const { serviceRequests, quotes, chatRooms, loading } = useUser();
   const navigation = useScreenNavigation();
   const { showAlert } = useAlert();
-  const [selectedRequest, setSelectedRequest] = useState<any>(null);
-  const [showRequestDetails, setShowRequestDetails] = useState(false);
-  const [showImageViewer, setShowImageViewer] = useState(false);
-  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
-  const [selectedRequestPhotos, setSelectedRequestPhotos] = useState<string[]>([]);
-  const [showDocuments, setShowDocuments] = useState<string | null>(null);
-  const [selectedIcon, setSelectedIcon] = useState<{requestId: string, type: string} | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [completeJob, setCompleteJob] = useState<any>(null);
-  
-  const PAGE_SIZE = 5;
+  const { isWide, isPhone } = useResponsive();
 
+  const [tab, setTab] = useState<JobStage | null>(null);
+  const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [completing, setCompleting] = useState<JobView | null>(null);
 
-  
   useEffect(() => {
     if (successMessage) {
       showAlert('Success', successMessage, undefined, { tone: 'success' });
@@ -45,620 +52,298 @@ export default function CustomerDashboard() {
     }
   }, [successMessage, clearSuccessMessage]);
 
-  // Still open for quotes: 'new' (none yet) and 'quoted' (quotes to review).
-  const activeRequests = serviceRequests.filter(req => req.status === 'new' || req.status === 'quoted');
-  const assignedRequests = serviceRequests.filter(req => req.status === 'assigned' || (req.status as string) === 'in-progress');
-  
-  // Pagination for active requests
-  const totalActiveRequests = activeRequests.length;
-  const totalPages = Math.ceil(totalActiveRequests / PAGE_SIZE);
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const endIndex = startIndex + PAGE_SIZE;
-  const paginatedActiveRequests = activeRequests.slice(startIndex, endIndex);
+  const { documents: completedDocs } = useFetchDocs<any>({
+    collectionName: 'serviceRequests',
+    wheres: [
+      ['customerId', '==', user?.id || ''],
+      ['status', '==', 'completed'],
+    ],
+    orderBys: [['createdAt', 'desc']],
+    limitCount: RECENT_DONE,
+    subscribe: true,
+  });
 
-  const handleViewInterests = (requestId: string) => {
-    navigation.navigate('RequestDetail', { requestId });
+  const jobs = useMemo(
+    () => buildJobs(serviceRequests, quotes, chatRooms, completedDocs),
+    [serviceRequests, quotes, chatRooms, completedDocs]
+  );
+  const active = useMemo(() => sortJobs(jobs.filter((j) => j.stage !== 'done')), [jobs]);
+  const done = useMemo(() => sortJobs(jobs.filter((j) => j.stage === 'done')), [jobs]);
+  const attention = useMemo(() => buildAttention(jobs, formatCurrency), [jobs]);
+  const counts = useMemo(() => {
+    const c: Record<JobStage, number> = { quotes: 0, progress: 0, waiting: 0, done: 0 };
+    jobs.forEach((j) => { c[j.stage] += 1; });
+    return c;
+  }, [jobs]);
+
+  const light = active.length <= LIGHT_MODE_MAX_JOBS;
+  const sidePanel = isWide && !light;
+
+  // Default tab: the first stage that has jobs, decisions first.
+  const currentTab: JobStage = tab ?? STAGE_ORDER.find((s) => counts[s] > 0) ?? 'quotes';
+  const tabJobs = useMemo(
+    () => (currentTab === 'done' ? done : active.filter((j) => j.stage === currentTab)).filter((j) => matchesSearch(j, search)),
+    [active, done, currentTab, search]
+  );
+  const shownJobs = tabJobs.slice(0, visibleCount);
+
+  // Side panel: keep the chosen job, else the first thing that needs the customer.
+  const panelJobId = sidePanel
+    ? (selectedId && jobs.some((j) => j.id === selectedId) ? selectedId : attention[0]?.job.id || tabJobs[0]?.id || null)
+    : null;
+
+  const openJob = (job: JobView) => {
+    if (sidePanel) setSelectedId(job.id);
+    else navigation.navigate('RequestDetail', { requestId: job.id });
   };
-
-  const handleViewMessages = (requestId?: string) => {
-    navigation.navigate('Messages', { requestId });
+  const handlers: JobHandlers = {
+    onOpen: openJob,
+    onCompare: openJob,
+    onMessage: (job) => navigation.navigate('Messages', { requestId: job.id }),
+    onComplete: (job) => setCompleting(job),
+    onEdit: (job) => navigation.navigate('PostRequest' as never, { editRequestId: job.id }),
+    onShowWaiting: () => { setTab('waiting'); setSearch(''); setVisibleCount(PAGE_SIZE); },
   };
+  const postJob = () => navigation.navigate('PostRequest' as never);
 
-  const handleCancelRequest = (requestId: string) => {
-    showAlert(
-      'Cancel Request',
-      'Are you sure you want to cancel this service request? This action cannot be undone.',
-      [
-        { text: 'Go Back', style: 'cancel' },
-        { text: 'Confirm', style: 'destructive', onPress: () => confirmCancelRequest(requestId) },
-      ],
-      { tone: 'destructive' }
+  const firstName = user?.firstName ? `, ${user.firstName}` : '';
+  const subtitle = loading
+    ? undefined
+    : attention.length > 0
+      ? `${attention.length} ${attention.length === 1 ? 'thing needs' : 'things need'} you.`
+      : active.length > 0
+        ? "You're all caught up."
+        : 'Post a job and local tradies will send you quotes.';
+
+  const header = (
+    <PageHeader
+      title={`Welcome back${firstName}`}
+      subtitle={subtitle}
+      actions={<Button title="Post a job" onPress={postJob} leftIcon={<Plus size={18} color="#FFFFFF" />} />}
+    />
+  );
+
+  const completeModal = (
+    <CompleteJobModal
+      visible={!!completing}
+      onClose={() => setCompleting(null)}
+      serviceRequestId={completing?.id || ''}
+      tradeLabel={completing?.trade}
+    />
+  );
+
+  if (loading) {
+    return (
+      <Page maxWidth={960}>
+        {header}
+        <SkeletonLoader type="card" count={3} />
+      </Page>
     );
-  };
+  }
 
-  const confirmCancelRequest = async (requestId: string) => {
-    if (!requestId) return;
+  // --- No jobs at all ---
+  if (active.length === 0 && done.length === 0) {
+    return (
+      <Page maxWidth={960}>
+        {header}
+        <Card style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <ClipboardList size={28} color={theme.colors.primary} />
+          </View>
+          <Text style={styles.emptyTitle}>Get your first quotes</Text>
+          <Text style={styles.emptyText}>
+            Describe the job, add a few photos, and tradies near you send quotes. Posting is free.
+          </Text>
+          <Button title="Post a job" onPress={postJob} style={styles.emptyBtn} />
+        </Card>
+      </Page>
+    );
+  }
 
-    try {
-      // Cloud Function handles un-assigning, tradie notification, and refunds.
-      const { runCloudFunction } = await import('../../services/cloudFunctions');
-      await runCloudFunction('cancelServiceRequest', { serviceRequestId: requestId });
-    } catch (error) {
-      console.error('Error cancelling request:', error);
-      showAlert('Error', 'Failed to cancel request', undefined, { tone: 'destructive' });
-    }
-  };
-  
-  const handleViewRequestDetails = (request: any) => {
-    setSelectedRequest(request);
-    setShowRequestDetails(true);
-  };
-  
+  // --- Light: a few jobs, one roomy card each ---
+  if (light) {
+    return (
+      <Page maxWidth={920}>
+        {header}
+        {active.length === 0 ? (
+          <Card style={styles.quietCard}>
+            <Text style={styles.emptyTitle}>No open jobs</Text>
+            <Text style={styles.emptyText}>Need something else done? Post a job to get quotes.</Text>
+          </Card>
+        ) : (
+          active.map((job) => <JobCard key={job.id} job={job} handlers={handlers} />)
+        )}
+        {done.length > 0 ? (
+          <View style={styles.recent}>
+            <Section title="Recently completed" actionLabel="See all" onAction={() => navigation.navigate('History' as never)}>
+              <Card padding={0} style={styles.listCard}>
+                {done.slice(0, 3).map((job, i) => (
+                  <JobRow key={job.id} job={job} handlers={handlers} first={i === 0} />
+                ))}
+              </Card>
+            </Section>
+          </View>
+        ) : null}
+        {completeModal}
+      </Page>
+    );
+  }
 
+  // --- Busy: "Needs you" + stage tabs (+ side panel on wide screens) ---
+  const tabs = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsScroll}>
+      {STAGE_ORDER.map((stage) => {
+        const on = stage === currentTab;
+        return (
+          <Pressable
+            key={stage}
+            onPress={() => { setTab(stage); setVisibleCount(PAGE_SIZE); }}
+            style={[styles.tab, on && styles.tabOn]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            testID={`chip-stage-${stage}`}
+          >
+            <Text style={[styles.tabText, on && styles.tabTextOn]}>{STAGE_LABELS[stage]}</Text>
+            <View style={[styles.tabCount, on && styles.tabCountOn]}>
+              <Text style={[styles.tabCountText, on && styles.tabCountTextOn]}>
+                {stage === 'done' && counts.done >= RECENT_DONE ? `${RECENT_DONE}+` : counts[stage]}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
 
-  const handleChatWithTradie = (quote: any) => {
-    // Open the conversation tied to this quote's request.
-    navigation.navigate('Messages', { requestId: quote.serviceRequestId });
-  };
+  const searchBox = (
+    <View style={styles.search}>
+      <Search size={16} color={theme.colors.text.tertiary} />
+      <TextInput
+        value={search}
+        onChangeText={(t) => { setSearch(t); setVisibleCount(PAGE_SIZE); }}
+        placeholder="Search by trade, description or postcode"
+        placeholderTextColor={theme.colors.text.tertiary}
+        style={styles.searchInput}
+        testID="input-search-jobs-input"
+        autoCorrect={false}
+      />
+      {search ? (
+        <Pressable onPress={() => setSearch('')} hitSlop={8} accessibilityLabel="Clear search">
+          <X size={16} color={theme.colors.text.tertiary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 
-  const handleViewQuotes = (requestId: string) => {
-    navigation.navigate('RequestDetail', { requestId });
-  };
+  const list = (
+    <>
+      {tabs}
+      {searchBox}
+      {tabJobs.length === 0 ? (
+        <Text style={styles.noMatch}>
+          {search ? `No ${STAGE_LABELS[currentTab].toLowerCase()} match "${search}".` : `Nothing in ${STAGE_LABELS[currentTab].toLowerCase()}.`}
+        </Text>
+      ) : (
+        <Card padding={0} style={styles.listCard}>
+          {shownJobs.map((job, i) => (
+            <JobRow key={job.id} job={job} handlers={handlers} first={i === 0} selected={job.id === panelJobId} />
+          ))}
+        </Card>
+      )}
+      {tabJobs.length > visibleCount ? (
+        <Button
+          title={`Show more (${tabJobs.length - visibleCount} left)`}
+          onPress={() => setVisibleCount((n) => n + PAGE_SIZE)}
+          variant="outline"
+          fullWidth
+          style={styles.more}
+        />
+      ) : null}
+      {currentTab === 'done' ? (
+        <Pressable onPress={() => navigation.navigate('History' as never)} style={styles.historyLink} accessibilityRole="link">
+          <Text style={styles.historyLinkText}>See all completed jobs in History</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
 
-  const handlePostRequest = () => {
-    navigation.navigate('PostRequest' as never);
-  };
-
-  const handleEditRequest = (requestId: string) => {
-    navigation.navigate('PostRequest' as never, { editRequestId: requestId });
-  };
+  if (sidePanel) {
+    return (
+      <Page maxWidth={1560} scroll={false}>
+        {header}
+        <View style={styles.split}>
+          <ScrollView style={styles.listPane} contentContainerStyle={styles.listPaneContent} showsVerticalScrollIndicator={false}>
+            <AttentionList items={attention} handlers={handlers} />
+            {list}
+          </ScrollView>
+          <View style={styles.detailPane}>
+            {panelJobId ? (
+              <RequestDetailScreen key={panelJobId} requestId={panelJobId} embedded />
+            ) : (
+              <View style={styles.detailEmpty}>
+                <Text style={styles.emptyText}>Pick a job to see its details and quotes.</Text>
+              </View>
+            )}
+          </View>
+        </View>
+        {completeModal}
+      </Page>
+    );
+  }
 
   return (
-    <Container style={styles.container}>
-      <View style={styles.content}>
-
-        <View style={styles.header}>
-          <View style={styles.headerContent}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>
-                <Sparkles size={24} color={theme.colors.primary} /> Welcome back{user?.firstName ? `, ${user.firstName}` : ''}!
-              </Text>
-              <Text style={styles.subtitle}>
-                Here's what's happening with your service requests
-              </Text>
-            </View>
-          </View>
-        </View>
-
-
-        <View style={styles.quickActions}>
-          <TouchableOpacity onPress={handlePostRequest} style={styles.linkButton}>
-            <Plus size={20} color={theme.colors.primary} />
-            <Text style={styles.linkButtonText}>New Service Request</Text>
-          </TouchableOpacity>
-        </View>
-
-
-        {unreadMessageCount > 0 ? (
-          <TouchableOpacity
-            style={styles.messageNotification}
-            onPress={() => handleViewMessages()}
-          >
-            <Text style={styles.messageTitle}>
-              You have {unreadMessageCount.toString()} new message{unreadMessageCount > 1 ? 's' : ''}
-            </Text>
-            <Text style={styles.messageSubtitle}>
-              Tap to view messages
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Open Requests ({loading ? '...' : activeRequests.length.toString()})
-          </Text>
-          
-          {!loading && totalActiveRequests > 0 ? (
-            <ResultsHeader
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalCount={totalActiveRequests}
-              pageSize={PAGE_SIZE}
-              onPageChange={setCurrentPage}
-            />
-          ) : null}
-          
-          {loading ? (
-            <SkeletonLoader type="card" count={2} />
-          ) : activeRequests.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>
-                No open requests. Post a new request to get started!
-              </Text>
-            </View>
-          ) : (
-            paginatedActiveRequests.map((request) => (
-              <RequestCard
-                key={request.id}
-                request={request}
-                interestsCount={quotesByRequest[request.id] || (request as any).intel_totalUnlocks || 0}
-                messagesCount={roomsByRequest[request.id] || 0}
-                onEdit={handleEditRequest}
-                onViewDetails={handleViewRequestDetails}
-                onViewInterests={handleViewInterests}
-                onViewMessages={handleViewMessages}
-                onCancel={handleCancelRequest}
-                onPhotoPress={(photoIndex, req) => {
-                  setSelectedPhotoIndex(photoIndex);
-                  setSelectedRequestPhotos(req.photos || []);
-                  setShowImageViewer(true);
-                }}
-              />
-            ))
-          )}
-        </View>
-
-
-        {assignedRequests.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              Active Jobs ({assignedRequests.length.toString()})
-            </Text>
-            {assignedRequests.map((req) => {
-              const tradeLabel = (req as any).trades?.join(', ') || (req as any).tradeType || 'Service';
-              return (
-                <View key={req.id} style={styles.quoteCard}>
-                  <Text style={styles.quoteTitle}>{tradeLabel}</Text>
-                  <Text style={styles.quoteMeta}>
-                    {(req as any).postcode || (req as any).suburb || ''} • In progress
-                  </Text>
-                  <View style={styles.buttonRow}>
-                    <Button
-                      title="Message"
-                      onPress={() => handleViewMessages(req.id)}
-                      variant="outline"
-                      size="small"
-                    />
-                    <Button
-                      title="Mark Complete"
-                      onPress={() => setCompleteJob({ id: req.id, tradeLabel })}
-                      size="small"
-                    />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        {quotes.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              Recent Quotes ({quotes.length.toString()})
-            </Text>
-            
-            {quotes.slice(0, 3).map((quote) => (
-              <View key={quote.id} style={styles.quoteCard}>
-                <Text style={styles.quoteTitle}>
-                  ${quote.totalPrice.toFixed(2)} - {quote.tradieName}
-                </Text>
-                {quote.notes ? (
-                  <Text style={styles.quoteNotes}>
-                    {quote.notes}
-                  </Text>
-                ) : null}
-                <Text style={styles.quoteMeta}>
-                  {quote.timelineDays > 0 ? `${quote.timelineDays} day${quote.timelineDays > 1 ? 's' : ''}` : 'Timeline n/a'}
-                  {quote.estimatedStartDate ? ` • Start: ${quote.estimatedStartDate.toDateString()}` : ''}
-                </Text>
-                
-                <View style={styles.buttonRow}>
-                  <Button
-                    title="View Quotes"
-                    onPress={() => handleViewQuotes(quote.serviceRequestId)}
-                    size="small"
-                  />
-                  <Button
-                    title="Chat with Tradie"
-                    onPress={() => handleChatWithTradie(quote)}
-                    variant="outline"
-                    size="small"
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-
-
-
-      </View>
-      
-
-      <RequestDetailsDrawer
-        visible={showRequestDetails}
-        onClose={() => setShowRequestDetails(false)}
-        request={selectedRequest}
-      />
-      
-      <ImageViewer
-        visible={showImageViewer}
-        onClose={() => setShowImageViewer(false)}
-        images={selectedRequestPhotos}
-        initialIndex={selectedPhotoIndex}
-      />
-
-      <CompleteJobModal
-        visible={!!completeJob}
-        onClose={() => setCompleteJob(null)}
-        serviceRequestId={completeJob?.id || ''}
-        tradeLabel={completeJob?.tradeLabel}
-      />
-    </Container>
+    <Page maxWidth={isPhone ? undefined : 960}>
+      {header}
+      <AttentionList items={attention} handlers={handlers} />
+      {list}
+      {completeModal}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
+  emptyCard: { alignItems: 'center', paddingVertical: 40 },
+  emptyIcon: {
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.colors.primaryLight, marginBottom: 14,
   },
-  content: {
-    padding: theme.spacing.xxl,
-  },
-  header: {
-    marginBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.xl,
-    ...theme.shadows.sm,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flex: 1,
-  },
-  title: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.xxl : theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing.xs,
-  },
-  subtitle: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.md : theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-    flexWrap: 'wrap',
-    flexShrink: 1,
-  },
-  quickActions: {
-    marginBottom: theme.spacing.xxl,
-    alignItems: 'flex-end',
-  },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-  },
-  linkButtonText: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.lg : theme.fontSize.md,
-    color: theme.colors.primary,
-    fontWeight: theme.fontWeight.semibold,
-    marginLeft: theme.spacing.sm,
-  },
-  messageNotification: {
-    backgroundColor: '#dbeafe',
-    borderWidth: 1,
-    borderColor: '#93c5fd',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 24,
-  },
-  messageTitle: {
-    color: '#1e40af',
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  messageSubtitle: {
-    color: '#2563eb',
-    fontSize: 14,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: Platform.OS === 'web' ? 20 : 18,
-    fontWeight: '600',
-    color: '#111827',    
-  },
-  resultsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  resultsCountText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text.tertiary,
-  },
-  emptyState: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  emptyStateText: {
-    color: '#6b7280',
-    textAlign: 'center',
-    flexWrap: 'wrap',
-  },
-  requestCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: theme.spacing.sm,
-  },
-  titleContainer: {
-    flex: 1,
-  },
-  titleWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  editIcon: {
-    padding: 4,
-  },
-  lockIcon: {
-    padding: 4,
-    opacity: 0.5,
-  },
-  requestTitle: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.lg : theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.text.primary,
-  },
-  titleTags: {
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
-  },
-  statusTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-    backgroundColor: '#dbeafe',
-    borderWidth: 1,
-    borderColor: '#93c5fd',
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'capitalize',
-    color: '#1e40af',
-  },
-  requestDescription: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.md : theme.fontSize.xs,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.sm,
-    flexWrap: 'wrap',
-  },
-  requestMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
-  },
-  postcodeText: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.sm : 11,
-    color: theme.colors.text.tertiary,
-    marginBottom: theme.spacing.md,
-  },
-  urgencyTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-  },
-  urgencyHigh: {
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  urgencyMedium: {
-    backgroundColor: '#fffbeb',
-    borderWidth: 1,
-    borderColor: '#fed7aa',
-  },
-  urgencyLow: {
-    backgroundColor: '#f0fdf4',
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  urgencyText: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'capitalize',
-    color: '#374151',
-  },
-  quoteCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-  },
-  quoteTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  quoteNotes: {
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-  quoteMeta: {
-    fontSize: 14,
-    color: '#9ca3af',
-    marginBottom: 12,
-  },
-  completedCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  completedTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  completedDescription: {
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-  completedMeta: {
-    fontSize: 14,
-    color: '#9ca3af',
-  },
+  emptyTitle: { fontSize: theme.fontSize.lg, fontWeight: '800', color: theme.colors.text.primary, textAlign: 'center' },
+  emptyText: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, textAlign: 'center', marginTop: 6, maxWidth: 420, lineHeight: 20 },
+  emptyBtn: { marginTop: 18 },
+  quietCard: { alignItems: 'center', paddingVertical: 28 },
+  recent: { marginTop: 18 },
+  listCard: { overflow: 'hidden' },
 
-  tradeLink: {
-    color: theme.colors.primary,
-    ...createTextDecoration('underline'),
-    ...createCursorStyle('pointer'),
+  tabsScroll: { flexGrow: 0, marginBottom: 12 },
+  tabs: { gap: 8, paddingRight: 8 },
+  tab: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 38, borderRadius: 19,
+    borderWidth: 1, borderColor: theme.colors.border.light, backgroundColor: theme.colors.surface,
   },
-  voiceMessageButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginBottom: theme.spacing.sm,
+  tabOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  tabText: { fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.text.secondary },
+  tabTextOn: { color: '#FFFFFF' },
+  tabCount: { minWidth: 22, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surfaceSecondary },
+  tabCountOn: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  tabCountText: { fontSize: 12, fontWeight: '800', color: theme.colors.text.secondary },
+  tabCountTextOn: { color: '#FFFFFF' },
+
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, marginBottom: 12,
+    borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border.light, backgroundColor: theme.colors.surface,
   },
-  voiceMessageText: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.sm : 12,
-    color: '#3b82f6',
-    fontWeight: '500',
+  searchInput: { flex: 1, fontSize: theme.fontSize.sm, color: theme.colors.text.primary, paddingVertical: 0, outlineStyle: 'none' } as any,
+  noMatch: { fontSize: theme.fontSize.sm, color: theme.colors.text.tertiary, paddingVertical: 24, textAlign: 'center' },
+  more: { marginTop: 12 },
+  historyLink: { alignItems: 'center', paddingVertical: 14 },
+  historyLinkText: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.primary },
+
+  split: { flex: 1, flexDirection: 'row', gap: 24, minHeight: 0 },
+  listPane: { width: 480, flexGrow: 0, flexShrink: 0 },
+  listPaneContent: { paddingBottom: 24 },
+  detailPane: {
+    flex: 1, minWidth: 0, borderRadius: 16, overflow: 'hidden',
+    borderWidth: 1, borderColor: theme.colors.border.light, backgroundColor: theme.colors.background,
   },
-  voicePlayingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: theme.spacing.sm,
-  },
-  voiceProgressBar: {
-    flex: 1,
-    height: 4,
-    backgroundColor: '#e5e7eb',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  voiceProgressFill: {
-    height: '100%',
-    backgroundColor: '#3b82f6',
-  },
-  stopButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: '#dc2626',
-    borderRadius: 4,
-  },
-  stopButtonText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  allIcons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  iconButton: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    backgroundColor: '#f8fafc',
-    borderRadius: 8,
-    flex: 1,
-    marginHorizontal: 2,
-  },
-  selectedIcon: {
-    backgroundColor: '#dbeafe',
-    borderWidth: 1,
-    borderColor: '#3b82f6',
-  },
-  iconTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  iconCount: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#3b82f6',
-  },
-  iconLabel: {
-    fontSize: 11,
-    color: '#64748b',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  cancelLabel: {
-    color: '#dc2626',
-  },
-  thumbnailRow: {
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  thumbnailSpacing: {
-    marginRight: 6,
-  },
-  documentsRow: {
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  documentItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: '#ffffff',
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginRight: 6,
-  },
-  documentName: {
-    fontSize: 10,
-    color: '#3b82f6',
-    fontWeight: '500',
-  },
+  detailEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

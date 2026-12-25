@@ -68,8 +68,8 @@ service cloud.firestore {
       allow update: if isOwner(resource.data.customerId) &&
         resource.data.status == 'new' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'trades', 'description', 'postcode', 'urgency', 'photos', 'documents',
-          'voiceMessage', 'searchKeywords', 'notesWords', 'descriptionLower', 'updatedAt']);
+          'trades', 'tradesLower', 'description', 'postcode', 'urgency', 'photos', 'documents',
+          'voiceMessage', 'searchKeywords', 'descriptionLower', 'updatedAt']);
       allow delete: if false;
 
       // Private parts of a request (e.g. 'contact': the job address and phone,
@@ -129,11 +129,12 @@ service cloud.firestore {
       }
     }
 
-    // --- Notifications --- created by CF; recipient may mark read.
+    // --- Notifications --- created by CF; the recipient may only mark read.
     match /notifications/{notifId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if false;
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow delete: if false;
     }
 

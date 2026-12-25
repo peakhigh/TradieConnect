@@ -5,8 +5,7 @@ import {
   onAuthStateChanged,
   signOut,
   signInWithCustomToken,
-  PhoneAuthProvider,
-  signInWithCredential,
+  signInWithPhoneNumber,
 } from '@react-native-firebase/auth';
 import {
   getFirestore,
@@ -23,6 +22,7 @@ import {
   addDoc,
   deleteDoc,
   updateDoc,
+  setDoc,
   serverTimestamp,
   Timestamp,
   startAfter,
@@ -32,6 +32,7 @@ import {
   startAt,
   getCountFromServer,
   getDoc,
+  writeBatch,
 } from '@react-native-firebase/firestore';
 import {
   getFunctions,
@@ -42,6 +43,7 @@ import {
   getStorage,
   connectStorageEmulator,
   ref,
+  uploadBytes,
   uploadBytesResumable,
   getDownloadURL,
   deleteObject,
@@ -104,24 +106,11 @@ console.log('🔥 Firebase (native) initialized:', {
   platform: Platform.OS,
 });
 
-// --- Phone Auth Helpers ---
-export const phoneProvider = new PhoneAuthProvider(auth);
-
-export const verifyPhoneNumber = async (phoneNumber: string) => {
-  // On native, Firebase handles phone auth natively
-  const confirmation = await auth.signInWithPhoneNumber(phoneNumber);
-  return confirmation;
-};
-
-export const signInWithPhoneCredential = async (verificationId: string, code: string) => {
-  const credential = PhoneAuthProvider.credential(verificationId, code);
-  const result = await signInWithCredential(auth, credential);
-  return result;
-};
-
-export const getRecaptchaVerifier = () => {
-  // Not needed on native — Firebase handles verification natively
-  return null;
+// --- Phone Auth ---
+// Same signature as firebase.ts. Native SDKs verify the app themselves
+// (APNs / Play Integrity, or the Auth emulator), so there is no reCAPTCHA.
+export const sendPhoneOtp = async (phoneNumber: string, _options: { skipCaptcha?: boolean } = {}) => {
+  return signInWithPhoneNumber(auth, phoneNumber);
 };
 
 // --- Re-exports ---
@@ -141,6 +130,7 @@ export {
   addDoc,
   deleteDoc,
   updateDoc,
+  setDoc,
   serverTimestamp,
   Timestamp,
   startAfter,
@@ -150,8 +140,10 @@ export {
   startAt,
   getCountFromServer,
   getDoc,
+  writeBatch,
   httpsCallable,
   ref,
+  uploadBytes,
   uploadBytesResumable,
   getDownloadURL,
   deleteObject,

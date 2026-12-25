@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, TextInput } from 'react-native';
-import { Container } from '../../components/UI/Container';
+import { useResponsive } from '../../hooks/useResponsive';
+import ChatScreen from './ChatScreen';
 import { theme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
@@ -38,6 +39,8 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [search, setSearch] = useState('');
+  const { isPhone, isDesktop } = useResponsive();
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
 
   useEffect(() => {
     setRequestFilter(requestId);
@@ -69,9 +72,12 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
     return rooms;
   }, [chatRooms, requestFilter, statusFilter, unreadOnly, search, isTradie]);
 
+  // Desktop shows the conversation beside the list; phones open it full screen.
   const handleOpenChat = (room: ChatRoom) => {
-    navigate('Chat', { chatRoomId: room.id, otherPartyName: getOtherPartyName(room) });
+    if (isDesktop) setActiveRoomId(room.id);
+    else navigate('Chat', { chatRoomId: room.id, otherPartyName: getOtherPartyName(room) });
   };
+  const activeRoom = isDesktop ? (chatRooms.find((r) => r.id === activeRoomId) || null) : null;
 
   // Opened for a request with a single conversation: go straight into it.
   useEffect(() => {
@@ -86,7 +92,11 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
     const status = item.quoteStatus || 'pending';
 
     return (
-      <TouchableOpacity style={styles.chatItem} onPress={() => handleOpenChat(item)} activeOpacity={0.7}>
+      <TouchableOpacity
+        style={[styles.chatItem, activeRoom?.id === item.id && styles.chatItemActive]}
+        onPress={() => handleOpenChat(item)}
+        activeOpacity={0.7}
+      >
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{otherName.charAt(0).toUpperCase()}</Text>
         </View>
@@ -120,11 +130,10 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
     );
   };
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.content}>
+  const list = (
+      <View style={isDesktop ? styles.listPane : styles.content}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Messages</Text>
+        {!isPhone ? <Text style={styles.headerTitle}>Messages</Text> : null}
         <Text style={styles.headerCount}>
           {filtered.length} conversation{filtered.length !== 1 ? 's' : ''}
         </Text>
@@ -204,6 +213,21 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
         />
       )}
       </View>
+  );
+
+  if (!isDesktop) return <View style={styles.container}>{list}</View>;
+
+  return (
+    <View style={[styles.container, styles.split]}>
+      {list}
+      <View style={styles.chatPane}>
+        <ChatScreen
+          key={activeRoom?.id || 'none'}
+          embedded
+          chatRoomId={activeRoom?.id}
+          otherPartyName={activeRoom ? getOtherPartyName(activeRoom) : undefined}
+        />
+      </View>
     </View>
   );
 }
@@ -222,6 +246,9 @@ const statusStyle = (status: string) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   content: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  split: { flexDirection: 'row' },
+  listPane: { width: 380, borderRightWidth: 1, borderRightColor: theme.colors.border.light, backgroundColor: theme.colors.surface },
+  chatPane: { flex: 1, minWidth: 0 },
   header: {
     paddingHorizontal: 20,
     paddingTop: 20,
@@ -261,6 +288,7 @@ const styles = StyleSheet.create({
   filterChipText: { fontSize: 12, fontWeight: '600', color: theme.colors.text.secondary },
   filterChipTextActive: { color: '#ffffff' },
   listContent: { paddingVertical: 8 },
+  chatItemActive: { backgroundColor: theme.colors.primaryLight },
   chatItem: {
     flexDirection: 'row',
     alignItems: 'center',

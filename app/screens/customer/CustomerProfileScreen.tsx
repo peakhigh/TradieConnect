@@ -212,7 +212,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: theme.spacing.xxl,
+    padding: theme.spacing.xl,
+    width: '100%',
+    maxWidth: 820,
+    alignSelf: 'center',
   },
   header: {
     alignItems: 'center',

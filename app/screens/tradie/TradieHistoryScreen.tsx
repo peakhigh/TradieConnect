@@ -9,8 +9,7 @@ import { theme } from '../../theme/theme';
 import { Calendar, DollarSign, Trophy, Pencil, XCircle, AlertTriangle, MapPin, Phone } from 'lucide-react-native';
 import { formatCurrency, timestampToReadable } from '../../utils/helpers';
 import { runCloudFunction } from '../../services/cloudFunctions';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import { db, doc, getDoc } from '../../services/firebase';
 import { useAlert } from '../../components/UI/AlertProvider';
 
 interface QuoteDoc {
@@ -306,6 +305,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: theme.spacing.lg,
+    width: '100%', maxWidth: 1100, alignSelf: 'center',
   },
   header: {
     marginBottom: theme.spacing.xl,

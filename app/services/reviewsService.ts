@@ -20,6 +20,17 @@ import {
 } from './firebase';
 import { secureError } from '../utils/logger';
 
+/** Days after completion a customer may still edit their review (server enforces the same). */
+export const REVIEW_EDIT_WINDOW_DAYS = 30;
+
+/** True while a completed job's review can still be edited. */
+export function canEditReview(completedAt: any): boolean {
+  if (!completedAt) return false;
+  const ms = completedAt?.toMillis ? completedAt.toMillis() : new Date(completedAt).getTime();
+  if (Number.isNaN(ms)) return false;
+  return Date.now() - ms <= REVIEW_EDIT_WINDOW_DAYS * 86400000;
+}
+
 export interface Review {
   id: string;
   tradieId: string;
@@ -32,6 +43,7 @@ export interface Review {
   review: string;
   jobValue: number;
   createdAt: Date;
+  editedAt?: Date;
 }
 
 export interface ReviewSummary {
@@ -60,6 +72,7 @@ function mapReview(id: string, data: any): Review {
     review: data.review || '',
     jobValue: data.jobValue || 0,
     createdAt: toDate(data.createdAt),
+    editedAt: data.editedAt ? toDate(data.editedAt) : undefined,
   };
 }
 

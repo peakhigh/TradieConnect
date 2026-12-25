@@ -1,4 +1,5 @@
 import React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './app/context/AuthContext';
 import { UserProvider } from './app/context/UserContext';
 import { NotificationsProvider } from './app/context/NotificationsContext';
@@ -33,6 +34,7 @@ function PushRegistrar() {
 export default function App() {
   return (
     <AppErrorBoundary>
+      <SafeAreaProvider>
       <AlertProvider>
         <AuthProvider>
           <UserProvider>
@@ -43,6 +45,7 @@ export default function App() {
           </UserProvider>
         </AuthProvider>
       </AlertProvider>
+      </SafeAreaProvider>
     </AppErrorBoundary>
   );
 }

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable, ActivityIndicator } from 'react-native';
 import { ExplorerRequest } from '../../types/explorer';
+import { theme } from '../../theme/theme';
+import { formatCurrency } from '../../utils/helpers';
 import { StatusBadge } from '../UI/StatusBadge';
 import {
   MapPin,
@@ -113,7 +115,6 @@ export default function ServiceRequestCard({
         <View style={styles.header}>
           <View style={styles.leftInfo}>
             <Text style={styles.tradeType}>
-              {sequenceNumber && `#${sequenceNumber}. `}
               {getTradeDisplay()}
             </Text>
           </View>
@@ -129,7 +130,9 @@ export default function ServiceRequestCard({
             </View>
             <Text style={styles.location}>
               {request.postcode}
-              {typeof request.distance === 'number' ? ` • ${request.distance.toFixed(1)}km` : ''}
+              {typeof request.distance === 'number'
+                ? ` • ${request.distanceApprox ? '~' : ''}${request.distanceApprox ? request.distance : request.distance.toFixed(1)}km`
+                : ''}
             </Text>
             <TouchableOpacity
               style={styles.saveButton}
@@ -168,7 +171,7 @@ export default function ServiceRequestCard({
         {/* Market Intelligence - Always Visible */}
         <View style={styles.intelligenceSection}>
           <View style={styles.intelligenceHeader}>
-            <BarChart3 size={14} color="#3b82f6" />
+            <BarChart3 size={14} color={theme.colors.primary} />
             <Text style={styles.intelligenceTitle}>Market Intelligence</Text>
             <TouchableOpacity
               onPress={() => onHelp('intelligence')}
@@ -187,7 +190,9 @@ export default function ServiceRequestCard({
             <View style={styles.statItem}>
               <DollarSign size={12} color="#6b7280" />
               <Text style={styles.statLabel}>
-                ${(request.intel_priceMin || 0).toFixed(2)} - ${(request.intel_priceMax || 0).toFixed(2)}
+                {request.intel_priceMin === request.intel_priceMax
+                  ? formatCurrency(request.intel_priceMin || 0, 'AUD', 0)
+                  : `${formatCurrency(request.intel_priceMin || 0, 'AUD', 0)} – ${formatCurrency(request.intel_priceMax || 0, 'AUD', 0)}`}
               </Text>
             </View>
 
@@ -216,10 +221,10 @@ export default function ServiceRequestCard({
               styles.opportunityText,
               { color: getOpportunityColor(request.intel_opportunityScore || 0) }
             ]}>
-              {(request.intel_opportunityScore || 0).toFixed(1)}% Opportunity Score
+              {Math.round(request.intel_opportunityScore || 0)}/100 opportunity
             </Text>
             <Text style={styles.winRate}>
-              • {((request.intel_winProbability || 0) * 100).toFixed(1)}% win rate
+              • {Math.round((request.intel_winProbability || 0) * 100)}% win chance
             </Text>
           </View>
         </View>
@@ -239,7 +244,7 @@ export default function ServiceRequestCard({
                 style={styles.unlockButton}
                 onPress={handleUnlockPress}
               >
-                <Lock size={12} color="#3b82f6" />
+                <Lock size={12} color={theme.colors.primary} />
                 <Text style={styles.unlockText}>Unlock $0.50</Text>
               </TouchableOpacity>
             </View>
@@ -255,10 +260,10 @@ export default function ServiceRequestCard({
             <View style={styles.detailedIntelligence}>
               <Text style={styles.recommendationTitle}>Winning Strategy:</Text>
               <Text style={styles.recommendationText}>
-                • Quote around ${(request.intel_recommendedPriceOptimal || 0).toFixed(2)} to be competitive
+                • Quote around {formatCurrency(request.intel_recommendedPriceOptimal || 0, 'AUD', 0)} to be competitive
               </Text>
               <Text style={styles.recommendationText}>
-                • Offer {(request.intel_timelineAvgDays || 0).toFixed(1)} day completion
+                • Offer about {Math.max(1, Math.round(request.intel_timelineAvgDays || 0))} day completion
               </Text>
               <Text style={styles.recommendationText}>
                 • Market trend: {request.intel_priceDirection === 'up' ? '📈' :
@@ -366,7 +371,7 @@ const styles = StyleSheet.create({
   tradeType: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#3b82f6',
+    color: theme.colors.primary,
   },
   location: {
     fontSize: 12,
@@ -419,7 +424,7 @@ const styles = StyleSheet.create({
   intelligenceTitle: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#3b82f6',
+    color: theme.colors.primary,
     marginLeft: 4,
   },
   intelligenceGrid: {
@@ -480,7 +485,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#3b82f6',
+    borderColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 6,
@@ -493,7 +498,7 @@ const styles = StyleSheet.create({
   unlockText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#3b82f6',
+    color: theme.colors.primary,
     marginLeft: 4,
   },
   unlockedSection: {
@@ -614,7 +619,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3b82f6',
+    backgroundColor: theme.colors.primary,
   },
   modalConfirmBtnText: {
     fontSize: 15,

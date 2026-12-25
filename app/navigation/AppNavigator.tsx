@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Platform } from 'react-native';
+import { LayoutDashboard } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
 import CustomerTabs from './CustomerTabs';
 import TradieTabs from './TradieTabs';
+import AppShell, { ShellRoute } from './AppShell';
 import AdminDashboard from '../screens/admin/AdminDashboard';
 import LoadingScreen from '../screens/LoadingScreen';
 import UserTypeSelectionScreen from '../screens/UserTypeSelectionScreen';
@@ -15,79 +17,39 @@ import TradieOnboardingScreen from '../screens/tradie/TradieOnboardingScreen';
 
 const Stack = createNativeStackNavigator();
 
+// Signed-out screens use React Navigation (with web links). The signed-in
+// app shells (customer / tradie / admin) keep the address bar in sync
+// themselves — see AppShell.
+const publicLinking = Platform.OS === 'web'
+  ? {
+      prefixes: ['http://localhost:8086', 'https://tradie-mate-f852a.web.app'],
+      config: {
+        screens: {
+          Home: '/',
+          UserTypeSelection: '/select',
+          Login: '/login',
+          Signup: '/signup',
+        },
+      },
+    }
+  : undefined;
+
+const ADMIN_ROUTES: ShellRoute[] = [
+  { name: 'AdminDashboard', path: '/admin', component: AdminDashboard, title: 'Admin' },
+];
+const ADMIN_NAV = [{ route: 'AdminDashboard', label: 'Dashboard', icon: LayoutDashboard }];
+
 export const AppNavigator: React.FC = () => {
   const { user, loading } = useAuth();
-  const [initialRoute, setInitialRoute] = useState('UserTypeSelection');
-
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const userType = urlParams.get('userType');
-      if (userType && (userType === 'customer' || userType === 'tradie')) {
-        setInitialRoute('Login');
-      }
-    }
-  }, []);
 
   if (loading) {
     return <LoadingScreen />;
   }
 
-  const linking = Platform.OS === 'web' ? {    prefixes: ['http://localhost:8086', 'https://tradie-mate-f852a.web.app'],
-    config: {
-      screens: {
-        Home: '/',
-        UserTypeSelection: '/select',
-        Login: '/login',
-        Signup: '/signup',
-        CustomerTabs: {
-          screens: {
-            Dashboard: '/dashboard',
-            PostRequest: '/post-request',
-            History: '/history',
-            RequestDetail: '/request',
-            Messages: '/messages',
-            Chat: '/messages/chat',
-            Interests: '/requests/interests',
-            Notifications: '/notifications',
-            Settings: '/settings',
-            Help: '/help',
-            Profile: '/profile',
-          },
-        },
-        TradieTabs: {
-          screens: {
-            Dashboard: '/tradie/dashboard',
-            Explorer: '/tradie/explorer',
-            History: '/tradie/history',
-            Messages: '/tradie/messages',
-            Chat: '/tradie/messages/chat',
-            SubmitQuote: '/tradie/submit-quote',
-            Wallet: '/tradie/wallet',
-            Insights: '/tradie/insights',
-            SuburbRankings: '/tradie/insights/rankings',
-            SuburbDetail: '/tradie/insights/suburb',
-            TradeOpportunity: '/tradie/insights/trades',
-            Notifications: '/tradie/notifications',
-            Settings: '/tradie/settings',
-            Help: '/tradie/help',
-            Profile: '/tradie/profile',
-          },
-        },
-        AdminDashboard: '/admin',
-      },
-    },
-  } : undefined;
-
   if (!user) {
     return (
-      <NavigationContainer linking={linking}>
-        <Stack.Navigator
-          initialRouteName="Home"
-          screenOptions={{
-            headerShown: false,
-          }}
-        >
+      <NavigationContainer linking={publicLinking}>
+        <Stack.Navigator initialRouteName="Home" screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Home" component={HomeScreen} />
           <Stack.Screen name="UserTypeSelection" component={UserTypeSelectionScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
@@ -97,47 +59,25 @@ export const AppNavigator: React.FC = () => {
     );
   }
 
-  if (user.userType === 'customer') {
+  if (user.userType === 'tradie' && !user.onboardingCompleted) {
     return (
-      <NavigationContainer linking={linking}>
-        <CustomerTabs />
-      </NavigationContainer>
-    );
-  }
-
-  if (user.userType === 'tradie') {
-    if (!user.onboardingCompleted) {
-      return (
-        <NavigationContainer linking={linking}>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="TradieOnboarding" component={TradieOnboardingScreen} />
-          </Stack.Navigator>
-        </NavigationContainer>
-      );
-    }
-    return (
-      <NavigationContainer linking={linking}>
-        <TradieTabs />
-      </NavigationContainer>
-    );
-  }
-
-  if (user.userType === 'admin') {
-    return (
-      <NavigationContainer linking={linking}>
+      <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+          <Stack.Screen name="TradieOnboarding" component={TradieOnboardingScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     );
   }
 
-  // Fallback
   return (
-    <NavigationContainer linking={linking}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Home" component={HomeScreen} />
-      </Stack.Navigator>
+    <NavigationContainer>
+      {user.userType === 'tradie' ? (
+        <TradieTabs />
+      ) : user.userType === 'admin' ? (
+        <AppShell routes={ADMIN_ROUTES} home="AdminDashboard" roleLabel="Admin" primary={ADMIN_NAV} secondary={[]} tabs={ADMIN_NAV} />
+      ) : (
+        <CustomerTabs />
+      )}
     </NavigationContainer>
   );
 };

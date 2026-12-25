@@ -37,7 +37,9 @@ export function DonutShare({ data, size = 160, centerLabel }: DonutShareProps) {
   return (
     <View style={styles.wrap}>
       <View style={{ width: size, height: size }}>
-        <Svg width={size} height={size}>
+        {/* Start slices at 12 o'clock. Rotating the view (not the SVG
+            circles) works the same on iOS, Android and web. */}
+        <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
           {data.map((slice, i) => {
             const frac = slice.value / total;
             const dash = frac * circumference;
@@ -52,8 +54,6 @@ export function DonutShare({ data, size = 160, centerLabel }: DonutShareProps) {
                 fill="none"
                 strokeDasharray={`${dash} ${circumference - dash}`}
                 strokeDashoffset={-offset}
-                rotation={-90}
-                origin={`${cx}, ${cy}`}
               />
             );
             offset += dash;

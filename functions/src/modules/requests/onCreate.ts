@@ -86,6 +86,19 @@ async function notifyMatchingSavedSearches(
 }
 
 /**
+ * Search keywords, built the same way as app/utils/search.ts so clients that
+ * wrote punctuation or multi-word trades as single keywords still match.
+ */
+function tokenize(text: string): string[] {
+  return Array.from(new Set((text || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2)));
+}
+function buildSearchKeywords(trades: string[], description: string, postcode: string): string[] {
+  const tokens = [...trades.flatMap(tokenize), ...tokenize(description)];
+  if ((postcode || '').trim()) tokens.push(postcode.trim());
+  return Array.from(new Set(tokens)).slice(0, 80);
+}
+
+/**
  * Firestore trigger: when a new serviceRequest is created,
  * initialize all intel_* fields with defaults and compute tradesLower.
  */
@@ -140,7 +153,11 @@ export const onServiceRequestCreated = firestore
       const ref = db.collection('serviceRequests').doc(requestId);
       await db.runTransaction(async (tx) => {
         const current = (await tx.get(ref)).data() || {};
-        const updates: Record<string, any> = { tradesLower };
+        const updates: Record<string, any> = {
+          tradesLower,
+          searchKeywords: buildSearchKeywords(trades, current.description || '', current.postcode || ''),
+          descriptionLower: (current.description || '').toLowerCase(),
+        };
         for (const [key, value] of Object.entries(defaults)) {
           if (current[key] === undefined) updates[key] = value;
         }

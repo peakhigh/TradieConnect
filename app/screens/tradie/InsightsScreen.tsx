@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { Container } from '../../components/UI/Container';
-import { StatCard } from '../../components/UI/StatCard';
+import { Page, PageHeader, Grid, StatTile } from '../../components/layout';
+import { useResponsive } from '../../hooks/useResponsive';
 import { EmptyState } from '../../components/UI/EmptyState';
 import { theme } from '../../theme/theme';
+import { formatCompactCurrency } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { getMySuburbReport } from '../../services/reportingService';
@@ -11,11 +13,12 @@ import { SuburbTradeStat } from '../../types/reporting';
 import { BarComparison } from '../../components/reports/BarComparison';
 import { DonutShare } from '../../components/reports/DonutShare';
 import { SuburbStatRow } from '../../components/reports/SuburbStatRow';
-import { TrendingUp, BarChart3, MapPin, Lightbulb, ChevronRight } from 'lucide-react-native';
+import { TrendingUp, BarChart3, MapPin, Lightbulb, Briefcase, DollarSign } from 'lucide-react-native';
 
 export default function InsightsScreen() {
   const { user } = useAuth();
   const { navigate } = useScreenNavigation();
+  const { isPhone, isDesktop } = useResponsive();
   const [rows, setRows] = useState<SuburbTradeStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +49,8 @@ export default function InsightsScreen() {
       (acc, r) => {
         acc.requests += r.requestCount;
         acc.active += r.activeRequestCount;
-        acc.value += r.acceptedValue;
+        // Accepted work where there is some, otherwise what was quoted.
+        acc.value += r.acceptedValue || r.totalQuotedValue || 0;
         acc.quotes += r.quoteCount;
         return acc;
       },
@@ -75,13 +79,13 @@ export default function InsightsScreen() {
   const demandBySuburb = useMemo(() => {
     const map: Record<string, number> = {};
     rows.forEach((r) => {
-      const key = `${r.suburb || r.postcode}`;
+      const key = r.suburb && r.suburb !== r.postcode ? `${r.suburb} ${r.postcode || ''}`.trim() : `${r.postcode || r.suburb}`;
       map[key] = (map[key] || 0) + r.requestCount;
     });
     return Object.entries(map).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   }, [rows]);
 
-  const money = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${Math.round(n)}`);
+  const money = formatCompactCurrency;
 
   if (loading) {
     return (
@@ -104,32 +108,28 @@ export default function InsightsScreen() {
   }
 
   return (
-    <Container scrollable={false} style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Market Insights</Text>
-          <Text style={styles.subtitle}>How your trades and suburbs are performing</Text>
-        </View>
+    <Page>
+        <PageHeader title="Market insights" subtitle="How your trades and suburbs are performing." />
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         {/* Headline stats */}
-        <View style={styles.statsRow}>
-          <StatCard number={totals.active} label="Open Jobs" color={theme.colors.primary} />
-          <StatCard number={totals.requests} label="Total Requests" color={theme.colors.text.primary} />
-          <StatCard number={money(totals.value)} label="Market Value" color={theme.colors.success} />
-        </View>
+        <Grid columns={{ phone: 3 }} gap={10} style={styles.statsRow}>
+          <StatTile label="Open jobs" value={totals.active} icon={isPhone ? undefined : Briefcase} tone="info" />
+          <StatTile label="Requests" value={totals.requests} icon={isPhone ? undefined : BarChart3} tone="neutral" />
+          <StatTile label="Job value" value={money(totals.value)} icon={isPhone ? undefined : DollarSign} tone="success" />
+        </Grid>
 
         {/* Quick links */}
         <View style={styles.linkRow}>
           <TouchableOpacity style={styles.linkCard} onPress={() => navigate('SuburbRankings')}>
             <BarChart3 size={20} color={theme.colors.primary} />
-            <Text style={styles.linkTitle}>Suburb Rankings</Text>
+            <Text style={styles.linkTitle}>Suburb rankings</Text>
             <Text style={styles.linkSub}>Where the money & demand is</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.linkCard} onPress={() => navigate('TradeOpportunity')}>
             <Lightbulb size={20} color="#d97706" />
-            <Text style={styles.linkTitle}>New Trades</Text>
+            <Text style={styles.linkTitle}>New trades</Text>
             <Text style={styles.linkSub}>Opportunities to expand</Text>
           </TouchableOpacity>
         </View>
@@ -138,7 +138,7 @@ export default function InsightsScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <TrendingUp size={16} color={theme.colors.success} />
-            <Text style={styles.sectionTitle}>Best Opportunities For You</Text>
+            <Text style={styles.sectionTitle}>Best opportunities for you</Text>
           </View>
           {opportunities.length === 0 ? (
             <Text style={styles.empty}>No open jobs in your market right now. Check back soon.</Text>
@@ -159,11 +159,12 @@ export default function InsightsScreen() {
           )}
         </View>
 
+        <View style={isDesktop ? styles.chartRow : undefined}>
         {/* Value by trade */}
         {valueByTrade.length > 0 && (
-          <View style={styles.section}>
+          <View style={[styles.section, isDesktop && styles.chartCol]}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Value by Trade</Text>
+              <Text style={styles.sectionTitle}>Value by trade</Text>
             </View>
             <View style={styles.card}>
               <DonutShare data={valueByTrade} centerLabel={money(totals.value)} />
@@ -173,10 +174,10 @@ export default function InsightsScreen() {
 
         {/* Demand by suburb */}
         {demandBySuburb.length > 0 && (
-          <View style={styles.section}>
+          <View style={[styles.section, isDesktop && styles.chartCol]}>
             <View style={styles.sectionHeader}>
               <MapPin size={16} color={theme.colors.primary} />
-              <Text style={styles.sectionTitle}>Requests by Suburb</Text>
+              <Text style={styles.sectionTitle}>Requests by suburb</Text>
             </View>
             <View style={styles.card}>
               <BarComparison data={demandBySuburb} valueSuffix="" />
@@ -184,9 +185,8 @@ export default function InsightsScreen() {
           </View>
         )}
 
-        <View style={{ height: 32 }} />
-      </ScrollView>
-    </Container>
+        </View>
+    </Page>
   );
 }
 
@@ -202,7 +202,9 @@ const styles = StyleSheet.create({
   },
   subtitle: { fontSize: 14, color: theme.colors.text.secondary, marginTop: 2 },
   errorText: { color: theme.colors.error, fontSize: 13, marginBottom: 12 },
-  statsRow: { flexDirection: 'row', marginHorizontal: -4, marginBottom: 16 },
+  statsRow: { marginBottom: 16 },
+  chartRow: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  chartCol: { flex: 1, minWidth: 0 },
   linkRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   linkCard: {
     flex: 1,

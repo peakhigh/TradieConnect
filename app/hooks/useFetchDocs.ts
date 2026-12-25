@@ -11,12 +11,12 @@ import {
   startAfter,
   getCountFromServer,
 } from '../services/firebase';
-import {
+import type {
   QueryConstraint,
   DocumentSnapshot,
   QuerySnapshot,
   DocumentData,
-} from 'firebase/firestore';
+} from '../services/firebase';
 
 type WhereClause = [string, any, any]; // [field, operator, value]
 type OrderByClause = [string, 'asc' | 'desc'];

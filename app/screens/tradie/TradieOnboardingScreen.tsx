@@ -230,8 +230,7 @@ export default function TradieOnboardingScreen({
     }
 
     try {
-      const { doc, updateDoc } = await import('firebase/firestore');
-      const { db } = await import('../../services/firebase');
+      const { db, doc, updateDoc } = await import('../../services/firebase');
       
       console.log('Saving onboarding data for user:', user.id);
       const userDocRef = doc(db, 'users', user.id);

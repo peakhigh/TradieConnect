@@ -85,25 +85,49 @@ const PREFIX_CENTROIDS: Record<string, LatLng> = {
   '73': { lat: -41.18, lng: 146.36 }, // NW Tasmania
 };
 
-// A rough national centroid for anything we can't place.
-const NATIONAL_CENTROID: LatLng = { lat: -33.87, lng: 151.21 };
+export interface PostcodePlace extends LatLng {
+  /** true for a known postcode centroid, false for a 2-digit region centroid. */
+  exact: boolean;
+  /** The region the approximation came from (first two digits). */
+  region: string;
+}
 
 /**
- * Best-effort centroid for an Australian 4-digit postcode.
- * Falls back from exact → 2-digit region → national centroid.
+ * Centroid for an Australian 4-digit postcode: an exact one when known,
+ * otherwise its 2-digit region. null when the postcode can't be placed (no
+ * made-up national fallback, so the UI hides distance instead).
  */
-export function postcodeToLatLng(postcode?: string | null): LatLng | null {
+export function placePostcode(postcode?: string | null): PostcodePlace | null {
   if (!postcode) return null;
   const pc = String(postcode).trim();
   if (!/^\d{3,4}$/.test(pc)) return null;
   const padded = pc.padStart(4, '0');
+  const region = padded.slice(0, 2);
+  if (EXACT_POSTCODES[padded]) return { ...EXACT_POSTCODES[padded], exact: true, region };
+  if (PREFIX_CENTROIDS[region]) return { ...PREFIX_CENTROIDS[region], exact: false, region };
+  return null;
+}
 
-  if (EXACT_POSTCODES[padded]) return EXACT_POSTCODES[padded];
+export function postcodeToLatLng(postcode?: string | null): LatLng | null {
+  const place = placePostcode(postcode);
+  return place ? { lat: place.lat, lng: place.lng } : null;
+}
 
-  const prefix = padded.slice(0, 2);
-  if (PREFIX_CENTROIDS[prefix]) return PREFIX_CENTROIDS[prefix];
-
-  return NATIONAL_CENTROID;
+/**
+ * Distance a person can trust. Exact points give the real figure. If either
+ * end is only a region centroid the figure is rounded to 5 km and flagged
+ * approximate, and two postcodes in the same region give no figure at all
+ * (their centroids coincide, so every job would read the same distance).
+ */
+export function honestDistance(
+  from: PostcodePlace | null,
+  to: (LatLng & { exact?: boolean; region?: string }) | null
+): { km: number; approx: boolean } | undefined {
+  if (!from || !to) return undefined;
+  const exact = from.exact && to.exact !== false;
+  if (exact) return { km: haversineKm(from, to), approx: false };
+  if (to.region && to.region === from.region) return undefined;
+  return { km: Math.max(5, Math.round(haversineKm(from, to) / 5) * 5), approx: true };
 }
 
 /** Haversine distance in kilometres between two coordinates. */

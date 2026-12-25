@@ -48,7 +48,7 @@ const unlockRequest = httpsCallable(functions, 'unlockServiceRequest');
 
 ## Styling
 
-- NativeWind/Tailwind classes for layout and spacing.
+- `StyleSheet` + theme tokens and the layout kit (`app/components/layout/`) for layout and spacing; `useResponsive()` for breakpoints (never module-scope `Dimensions.get`).
 - Gluestack UI components for interactive elements (buttons, inputs, modals).
 - Styled Components for complex custom styling.
 - Never use inline style objects for anything beyond one-off overrides.

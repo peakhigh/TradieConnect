@@ -14,6 +14,17 @@ module.exports = {
     postcode: '2026',
   },
 
+  // Second test customer with only a few jobs (one per stage), for the
+  // dashboard's light view. The main customer above is the busy one.
+  lightCustomer: {
+    phoneNumber: '0405700001',
+    userId: 'customer_light_001',
+    firstName: 'Liam',
+    lastName: 'Park',
+    email: 'liam@test.com',
+    postcode: '2031',
+  },
+
   // Test tradie
   tradie: {
     phoneNumber: '0405726599',

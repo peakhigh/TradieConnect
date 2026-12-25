@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
 import { Container } from '../../components/UI/Container';
 import { Filter, TrendingUp, MapPin, Clock, DollarSign, ChevronUp, X, ChevronDown, HelpCircle } from 'lucide-react-native';
+import { useResponsive } from '../../hooks/useResponsive';
 import { theme } from '../../theme/theme';
 import ServiceRequestCard from '../../components/explorer/ServiceRequestCard';
 import FilterDrawer from '../../components/explorer/FilterDrawer';
@@ -62,6 +63,9 @@ const DEFAULT_FILTERS: FilterState = {
 export default function ExplorerScreen() {
   const { navigate } = useScreenNavigation();
   const { user } = useAuth();
+  const { isDesktop } = useResponsive();
+  // Two cards per row once the sidebar layout has room for them.
+  const columns = isDesktop ? 2 : 1;
   const { showAlert } = useAlert();
   const [activeSort, setActiveSort] = useState('newest');
   const [unlockedRequestIds, setUnlockedRequestIds] = useState<Set<string>>(new Set());
@@ -298,7 +302,7 @@ export default function ExplorerScreen() {
       tags.push(...appliedFilters.data.trades.map(trade => trade.charAt(0).toUpperCase() + trade.slice(1)));
     }
     if (appliedFilters.data.location.postcode) {
-      tags.push(`${appliedFilters.data.location.postcode} (${appliedFilters.data.location.radius}km)`);
+      tags.push(`Postcode ${appliedFilters.data.location.postcode}`);
     }
     if (appliedFilters.data.budget.min > 0 || appliedFilters.data.budget.max < 5000) {
       tags.push(`$${appliedFilters.data.budget.min}-$${appliedFilters.data.budget.max}`);
@@ -339,7 +343,7 @@ export default function ExplorerScreen() {
       newFilters.data.trades = appliedFilters.data.trades.filter(trade => 
         !tagToRemove.includes(trade.charAt(0).toUpperCase() + trade.slice(1))
       );
-    } else if (tagToRemove.includes('km)')) {
+    } else if (tagToRemove.startsWith('Postcode ')) {
       newFilters.data.location = { postcode: '', radius: 10 };
     } else if (tagToRemove.startsWith('$')) {
       newFilters.data.budget = { min: 0, max: 5000 };
@@ -396,7 +400,7 @@ export default function ExplorerScreen() {
               }}
               style={styles.helpButton}
             >
-              <HelpCircle size={16} color="#3b82f6" />
+              <HelpCircle size={16} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
           <View style={styles.titleRight}>
@@ -405,7 +409,7 @@ export default function ExplorerScreen() {
               style={styles.alertsButton}
               accessibilityLabel="Job alerts"
             >
-              <Bell size={16} color="#3b82f6" />
+              <Bell size={16} color={theme.colors.primary} />
             </TouchableOpacity>
             <Text style={styles.resultCount}>
               {loading && requests.length === 0
@@ -486,7 +490,7 @@ export default function ExplorerScreen() {
                       >
                         <IconComponent 
                           size={14} 
-                          color={activeSort === option.key ? '#3b82f6' : '#6b7280'} 
+                          color={activeSort === option.key ? theme.colors.primary : '#6b7280'} 
                         />
                         <Text style={[
                           styles.sortOptionText,
@@ -586,9 +590,14 @@ export default function ExplorerScreen() {
       ) : (
         <FlatList
           ref={setFlatListRef}
+          // numColumns can't change on a mounted list: remount when it does.
+          key={`cols-${columns}`}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? styles.columnRow : undefined}
           data={requests}
           keyExtractor={(item) => item.id}
           renderItem={({ item, index }) => (
+            <View style={columns > 1 ? styles.gridCell : undefined}>
             <ServiceRequestCard
               request={item}
               onUnlock={handleUnlock}
@@ -601,6 +610,7 @@ export default function ExplorerScreen() {
               isSaved={savedRequests.has(item.id)}
               sequenceNumber={index + 1}
             />
+            </View>
           )}
           onEndReached={handleAutoLoadMore}
           onEndReachedThreshold={0.1}
@@ -646,6 +656,8 @@ export default function ExplorerScreen() {
 }
 
 const styles = StyleSheet.create({
+  columnRow: { gap: 16 },
+  gridCell: { flex: 1, minWidth: 0 },
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
@@ -765,9 +777,9 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   activeFilterButton: {
-    borderColor: '#3b82f6',
-    backgroundColor: '#3b82f6',
-    shadowColor: '#3b82f6',
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary,
+    shadowColor: theme.colors.primary,
     shadowOpacity: 0.2,
   },
   filterButtonText: {
@@ -842,7 +854,7 @@ const styles = StyleSheet.create({
   },
   filterTagText: {
     fontSize: 12,
-    color: '#3b82f6',
+    color: theme.colors.primary,
     marginRight: 4,
   },
   filterTagClose: {
@@ -912,7 +924,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   activeSortOptionText: {
-    color: '#3b82f6',
+    color: theme.colors.primary,
     fontWeight: '500',
   },
   listContent: {
@@ -938,7 +950,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   loadMoreButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
@@ -967,7 +979,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 20,
     right: 20,
-    backgroundColor: '#3b82f6',
+    backgroundColor: theme.colors.primary,
     width: 48,
     height: 48,
     borderRadius: 24,

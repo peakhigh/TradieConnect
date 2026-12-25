@@ -6,49 +6,33 @@ import {
   limit,
   startAfter,
   getDocs,
-  DocumentSnapshot
-} from 'firebase/firestore';
-import { db } from './firebase';
+  db,
+} from './firebase';
+import type { DocumentSnapshot } from './firebase';
 import { ExplorerRequest, DataFilters, IntelligenceFilters } from '../types/explorer';
 import { secureLog, secureError } from '../utils/logger';
-import { postcodeToLatLng, haversineKm, LatLng } from '../utils/geo';
+import { placePostcode, honestDistance, PostcodePlace } from '../utils/geo';
+import { tokenize } from '../utils/search';
+
+/** Firestore allows at most 30 disjunctions: 2 statuses x 10 trades = 20. */
+const MAX_TRADES_IN_QUERY = 10;
+const OPEN_STATUSES = ['new', 'quoted'];
 
 /**
- * Real distance (km) from the tradie to a request.
- * Prefers exact geo stored on the request (request.geo.lat/lng), then falls
- * back to postcode-centroid distance. Returns undefined when we can't place
- * either point (so the UI can hide distance rather than show a fake number).
+ * Distance from the tradie to a request. Exact geo on the request wins, then
+ * the postcode centroid; see honestDistance for when it is approximate or
+ * left out.
  */
-function calculateDistance(
-  request: any,
-  tradieLatLng?: LatLng | null
-): number | undefined {
-  if (!tradieLatLng) return undefined;
-
-  // Prefer exact geo if the request carries it.
-  const requestLatLng: LatLng | null =
-    request.geo?.lat != null && request.geo?.lng != null
-      ? { lat: request.geo.lat, lng: request.geo.lng }
-      : request.location?.lat != null && request.location?.lng != null
-      ? { lat: request.location.lat, lng: request.location.lng }
-      : postcodeToLatLng(request.postcode);
-
-  if (!requestLatLng) return undefined;
-  return haversineKm(tradieLatLng, requestLatLng);
+function calculateDistance(request: any, tradie: PostcodePlace | null) {
+  const geo = request.geo ?? request.location;
+  const to = geo?.lat != null && geo?.lng != null
+    ? { lat: geo.lat, lng: geo.lng, exact: true }
+    : placePostcode(request.postcode);
+  return honestDistance(tradie, to);
 }
 
-/**
- * Tokenize a free-text search query into lowercase words (length >= 2).
- * Mirrors how searchKeywords/notesWords are generated on write.
- */
-export function tokenizeSearch(text: string): string[] {
-  if (!text) return [];
-  return text
-    .toLowerCase()
-    .split(/\s+/)
-    .map((w) => w.replace(/[^a-z0-9]/g, ''))
-    .filter((w) => w.length >= 2);
-}
+/** Search terms as typed by a tradie, split the same way keywords are stored. */
+export const tokenizeSearch = tokenize;
 
 /**
  * Does a request match the search terms? A request matches if EVERY search
@@ -77,7 +61,7 @@ export async function fetchServiceRequests(
   searchText: string = ''
 ): Promise<{ requests: ExplorerRequest[]; hasMore: boolean; lastDoc: DocumentSnapshot | null }> {
   // Resolve the tradie's location once (from their postcode) for distance calc.
-  const tradieLatLng = postcodeToLatLng(tradiePostcode);
+  const tradiePlace = placePostcode(tradiePostcode);
   secureLog('🔍 Fetching service requests:', {
     filters: { dataFilters, intelligenceFilters },
     sortBy,
@@ -87,13 +71,28 @@ export async function fetchServiceRequests(
   });
 
   try {
-    // Primary Firestore query: status + orderBy + pagination. 'quoted' requests
-    // still accept quotes (submitQuote flips new → quoted on the first one).
-    let q = query(
-      collection(db, 'serviceRequests'),
-      where('status', 'in', ['new', 'quoted']),
-      orderBy('createdAt', 'desc')
-    );
+    // The selective filters go into the Firestore query so a page of results
+    // is a page of matches, not a page of everything filtered down in the app.
+    // 'quoted' requests still accept quotes (submitQuote flips new -> quoted).
+    // Firestore allows one array filter per query: trades win, otherwise the
+    // first search word. Remaining words / filters are applied below.
+    const searchTerms = tokenizeSearch(searchText);
+    const trades = dataFilters.trades.slice(0, MAX_TRADES_IN_QUERY);
+    const constraints: any[] = [where('status', 'in', OPEN_STATUSES)];
+    if (dataFilters.location.postcode) {
+      constraints.push(where('postcode', '==', dataFilters.location.postcode));
+    }
+    if (trades.length > 0) {
+      constraints.push(where('tradesLower', 'array-contains-any', trades));
+    } else if (searchTerms.length > 0) {
+      constraints.push(where('searchKeywords', 'array-contains', searchTerms[0]));
+    }
+    // 24 is the "any time" default in the filter UI.
+    if (dataFilters.postedWithin > 0 && dataFilters.postedWithin < 24) {
+      const cutoff = new Date(Date.now() - dataFilters.postedWithin * 60 * 60 * 1000);
+      constraints.push(where('createdAt', '>=', cutoff));
+    }
+    let q = query(collection(db, 'serviceRequests'), ...constraints, orderBy('createdAt', 'desc'));
 
     if (lastDoc) {
       q = query(q, startAfter(lastDoc));
@@ -110,6 +109,7 @@ export async function fetchServiceRequests(
     // Map documents to ExplorerRequest — read flat intel_* fields directly
     let requests: ExplorerRequest[] = snapshot.docs.map(doc => {
       const data = doc.data();
+      const dist = calculateDistance(data, tradiePlace);
       return {
         id: doc.id,
         customerId: data.customerId || '',
@@ -160,22 +160,17 @@ export async function fetchServiceRequests(
 
         // UI-only fields
         isUnlocked: false,
-        distance: calculateDistance(data, tradieLatLng),
+        distance: dist?.km,
+        distanceApprox: dist?.approx,
       } as ExplorerRequest;
     });
 
-    // --- Text search (AND across all terms) ---
-    const searchTerms = tokenizeSearch(searchText);
+    // --- Text search (AND across all terms; the query matched one of them) ---
     if (searchTerms.length > 0) {
       requests = requests.filter(r => matchesSearch(r, searchTerms));
     }
 
     // --- Client-side Data Filters ---
-    if (dataFilters.trades.length > 0) {
-      requests = requests.filter(r =>
-        r.tradesLower?.some(t => dataFilters.trades.includes(t))
-      );
-    }
     if (dataFilters.urgency.length > 0) {
       requests = requests.filter(r => dataFilters.urgency.includes(r.urgency));
     }
@@ -184,13 +179,6 @@ export async function fetchServiceRequests(
         const max = r.budgetMax || r.intel_priceAverage || 0;
         return max >= dataFilters.budget.min && max <= dataFilters.budget.max;
       });
-    }
-    if (dataFilters.location.postcode) {
-      requests = requests.filter(r => r.postcode === dataFilters.location.postcode);
-    }
-    if (dataFilters.postedWithin < 24) {
-      const cutoff = new Date(Date.now() - dataFilters.postedWithin * 60 * 60 * 1000);
-      requests = requests.filter(r => r.createdAt >= cutoff);
     }
 
     // --- Client-side Intelligence Filters ---

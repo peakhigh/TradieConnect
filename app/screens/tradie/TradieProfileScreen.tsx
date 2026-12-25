@@ -290,8 +290,10 @@ export default function TradieProfileScreen() {
               reviews={reviews}
               summary={reviewSummary}
               loading={reviewsLoading}
-              headlineAverage={rating}
-              headlineTotal={totalJobs || reviewSummary.total}
+              // Headline numbers come from the reviews themselves so the count
+              // matches the star breakdown (jobs completed is not reviews).
+              headlineAverage={reviewSummary.total > 0 ? reviewSummary.average : rating}
+              headlineTotal={reviewSummary.total}
             />
           </View>
 
@@ -325,7 +327,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: theme.spacing.xxl,
+    padding: theme.spacing.xl,
+    width: '100%', maxWidth: 900, alignSelf: 'center',
   },
   header: {
     alignItems: 'center',

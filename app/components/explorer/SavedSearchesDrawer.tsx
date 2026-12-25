@@ -22,7 +22,7 @@ import {
   TextInput,
   Switch,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { X, Bell, Trash2, Plus } from 'lucide-react-native';
 import { theme } from '../../theme/theme';
@@ -48,7 +48,6 @@ interface SavedSearchesDrawerProps {
   currentFilters: CurrentFilters;
 }
 
-const DRAWER_WIDTH = Math.min(420, Dimensions.get('window').width);
 
 export const SavedSearchesDrawer: React.FC<SavedSearchesDrawerProps> = ({
   visible,
@@ -56,6 +55,8 @@ export const SavedSearchesDrawer: React.FC<SavedSearchesDrawerProps> = ({
   tradieId,
   currentFilters,
 }) => {
+  const { width: windowWidth } = useWindowDimensions();
+  const DRAWER_WIDTH = Math.min(420, windowWidth);
   const slideAnim = useRef(new Animated.Value(DRAWER_WIDTH)).current;
   const [searches, setSearches] = useState<SavedSearch[]>([]);
   const [loading, setLoading] = useState(false);
@@ -138,7 +139,7 @@ export const SavedSearchesDrawer: React.FC<SavedSearchesDrawerProps> = ({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1} />
-        <Animated.View style={[styles.drawer, { right: 0, transform: [{ translateX: slideAnim }] }]}>
+        <Animated.View style={[styles.drawer, { width: DRAWER_WIDTH, right: 0, transform: [{ translateX: slideAnim }] }]}>
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <Bell size={18} color={theme.colors.primary} />
@@ -252,7 +253,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
     backgroundColor: '#FFF',
     shadowColor: '#000',
     shadowOffset: { width: -2, height: 0 },

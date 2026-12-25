@@ -1,57 +1,46 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
-
-export interface TabItem {
-  name: string;
-  label: string;
-  icon: any; // Lucide icon component
-  badge?: number; // Optional unread badge count
-}
+import type { ShellNavItem } from './AppShell';
 
 interface BottomTabBarProps {
-  tabs: TabItem[];
+  tabs: ShellNavItem[];
   activeTab: string;
-  onTabPress: (tabName: string) => void;
+  onTabPress: (route: string) => void;
 }
 
-/**
- * Custom bottom tab bar that works on iOS, Android, and Web.
- * No dependency on @react-navigation/bottom-tabs.
- */
+/** Phone bottom tabs (iOS, Android and narrow web), respecting the safe area. */
 export default function BottomTabBar({ tabs, activeTab, onTabPress }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.container}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {tabs.map((tab) => {
-        const isActive = activeTab === tab.name;
-        const IconComponent = tab.icon;
-
+        const active = activeTab === tab.route;
+        const Icon = tab.icon;
+        const badge = tab.badge || 0;
         return (
-          <TouchableOpacity
-            key={tab.name}
-            style={[styles.tab, isActive && styles.tabActive]}
-            onPress={() => onTabPress(tab.name)}
-            activeOpacity={0.7}
-            testID={`tab-${tab.name}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={tab.label}
+          <Pressable
+            key={tab.route}
+            style={styles.tab}
+            onPress={() => onTabPress(tab.route)}
+            testID={`tab-${tab.route}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={badge ? `${tab.label}, ${badge} unread` : tab.label}
           >
-            <View style={[styles.iconWrapper, isActive && styles.iconWrapperActive]}>
-              <IconComponent
-                size={20}
-                color={isActive ? '#FFFFFF' : 'rgba(255,255,255,0.6)'}
-              />
-              {tab.badge && tab.badge > 0 ? (
+            <View style={[styles.pill, active && styles.pillActive]}>
+              <Icon size={21} color={active ? theme.colors.primary : theme.colors.text.tertiary} />
+              {badge > 0 ? (
                 <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{tab.badge > 9 ? '9+' : tab.badge}</Text>
+                  <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, isActive && styles.labelActive]}>
+            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {tab.label}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </View>
@@ -59,56 +48,55 @@ export default function BottomTabBar({ tabs, activeTab, onTabPress }: BottomTabB
 }
 
 const styles = StyleSheet.create({
-  container: {
+  bar: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.sidebar.bg,
+    backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.sidebar.border,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
-    paddingTop: 10,
+    borderTopColor: theme.colors.border.light,
+    paddingTop: 6,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 2,
+    minHeight: 48,
   },
-  tabActive: {},
-  iconWrapper: {
-    width: 36,
-    height: 28,
-    borderRadius: 14,
+  pill: {
+    width: 52,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconWrapperActive: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
+  pillActive: {
+    backgroundColor: theme.colors.primaryLight,
   },
   label: {
-    fontSize: 10,
-    color: theme.colors.sidebar.text,
-    marginTop: 3,
-    fontWeight: '500',
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.text.tertiary,
   },
   labelActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
+    color: theme.colors.primary,
   },
   badge: {
     position: 'absolute',
-    top: -4,
-    right: -8,
-    backgroundColor: '#EF4444',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
+    top: -2,
+    right: 6,
+    minWidth: 17,
+    height: 17,
     paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: theme.colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: theme.colors.surface,
   },
   badgeText: {
+    color: '#FFFFFF',
     fontSize: 9,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontWeight: '800',
   },
 });

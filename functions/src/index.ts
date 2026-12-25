@@ -15,6 +15,7 @@ export { createCheckoutSession } from './modules/payments/createCheckoutSession'
 export { confirmCheckoutRecharge } from './modules/payments/confirmCheckoutRecharge';
 export { stripeWebhook } from './modules/payments/stripeWebhook';
 export { completeServiceRequest } from './modules/requests/complete';
+export { editReview } from './modules/requests/editReview';
 export { cancelServiceRequest } from './modules/requests/cancel';
 export { sendPushNotification } from './modules/notifications/sendPush';
 export { onChatMessageCreated } from './modules/chat/onMessageCreated';

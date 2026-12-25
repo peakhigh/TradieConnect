@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, TouchableOpacity, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
-import { CheckCircle2, Star } from 'lucide-react-native';
+import { CheckCircle2, Pencil, Star } from 'lucide-react-native';
 import { theme } from '../../theme/theme';
 import { runCloudFunction } from '../../services/cloudFunctions';
 
@@ -9,18 +9,35 @@ interface CompleteJobModalProps {
   onClose: () => void;
   serviceRequestId: string;
   tradeLabel?: string;
-  onCompleted?: () => void;
+  onCompleted?: (result: { rating: number; review: string }) => void;
+  /** 'edit' changes an existing review via editReview instead of completing the job. */
+  mode?: 'complete' | 'edit';
+  initialRating?: number;
+  initialReview?: string;
 }
 
 /**
- * Cross-platform "mark job complete + rate tradie" modal.
- * Calls the real completeServiceRequest Cloud Function.
+ * Cross-platform "mark job complete + rate tradie" modal, also used to edit
+ * that review later. Calls completeServiceRequest or editReview.
  */
-export function CompleteJobModal({ visible, onClose, serviceRequestId, tradeLabel, onCompleted }: CompleteJobModalProps) {
-  const [rating, setRating] = useState(0);
-  const [review, setReview] = useState('');
+export function CompleteJobModal({
+  visible, onClose, serviceRequestId, tradeLabel, onCompleted,
+  mode = 'complete', initialRating = 0, initialReview = '',
+}: CompleteJobModalProps) {
+  const isEdit = mode === 'edit';
+  const [rating, setRating] = useState(initialRating);
+  const [review, setReview] = useState(initialReview);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Start from the saved review each time the modal opens.
+  useEffect(() => {
+    if (visible) {
+      setRating(initialRating);
+      setReview(initialReview);
+      setError(null);
+    }
+  }, [visible, initialRating, initialReview]);
 
   const reset = () => {
     setRating(0);
@@ -36,16 +53,13 @@ export function CompleteJobModal({ visible, onClose, serviceRequestId, tradeLabe
     setError(null);
     setSubmitting(true);
     try {
-      await runCloudFunction('completeServiceRequest', {
-        serviceRequestId,
-        rating,
-        review: review.trim(),
-      });
+      const payload = { serviceRequestId, rating, review: review.trim() };
+      await runCloudFunction(isEdit ? 'editReview' : 'completeServiceRequest', payload);
       reset();
-      onCompleted?.();
+      onCompleted?.({ rating, review: payload.review });
       onClose();
     } catch (e: any) {
-      setError(e?.message || 'Failed to complete the job. Please try again.');
+      setError(e?.message || (isEdit ? 'Could not save your review. Please try again.' : 'Failed to complete the job. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -57,18 +71,27 @@ export function CompleteJobModal({ visible, onClose, serviceRequestId, tradeLabe
         <Pressable style={styles.card} onPress={() => {}}>
           <View style={styles.iconRow}>
             <View style={styles.iconCircle}>
-              <CheckCircle2 size={24} color="#059669" />
+              {isEdit ? <Pencil size={22} color={theme.colors.primary} /> : <CheckCircle2 size={24} color={theme.colors.success} />}
             </View>
           </View>
-          <Text style={styles.title}>Complete Job</Text>
+          <Text style={styles.title}>{isEdit ? 'Edit your review' : 'Complete job'}</Text>
           <Text style={styles.subtitle}>
-            Mark your{tradeLabel ? ` ${tradeLabel}` : ''} job as completed and rate the tradie.
+            {isEdit
+              ? `Update your rating${tradeLabel ? ` for the ${tradeLabel} job` : ''}. The tradie's average is adjusted.`
+              : `Mark your${tradeLabel ? ` ${tradeLabel}` : ''} job as completed and rate the tradie.`}
           </Text>
 
           <View style={styles.starsRow}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <TouchableOpacity key={n} onPress={() => { setRating(n); setError(null); }} style={styles.starBtn}>
-                <Star size={32} color="#F59E0B" fill={n <= rating ? '#F59E0B' : 'none'} />
+              <TouchableOpacity
+                key={n}
+                testID={`btn-star-${n}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
+                onPress={() => { setRating(n); setError(null); }}
+                style={styles.starBtn}
+              >
+                <Star size={32} color={theme.colors.accent} fill={n <= rating ? theme.colors.accent : 'none'} />
               </TouchableOpacity>
             ))}
           </View>
@@ -77,7 +100,9 @@ export function CompleteJobModal({ visible, onClose, serviceRequestId, tradeLabe
             style={styles.input}
             value={review}
             onChangeText={setReview}
-            placeholder="Optional: leave a short review"
+            testID="input-review-input"
+            maxLength={2000}
+            placeholder={isEdit ? 'Your review' : 'Optional: leave a short review'}
             placeholderTextColor={theme.colors.text.tertiary}
             multiline
             numberOfLines={3}
@@ -89,8 +114,13 @@ export function CompleteJobModal({ visible, onClose, serviceRequestId, tradeLabe
             <TouchableOpacity style={styles.goBackBtn} onPress={onClose} disabled={submitting}>
               <Text style={styles.goBackText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.confirmBtn, submitting && { opacity: 0.6 }]} onPress={handleConfirm} disabled={submitting}>
-              {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.confirmText}>Complete &amp; Rate</Text>}
+            <TouchableOpacity
+              testID={isEdit ? 'btn-save-review' : 'btn-complete-and-rate'}
+              style={[styles.confirmBtn, isEdit && { backgroundColor: theme.colors.primary }, submitting && { opacity: 0.6 }]}
+              onPress={handleConfirm}
+              disabled={submitting}
+            >
+              {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.confirmText}>{isEdit ? 'Save review' : 'Complete & rate'}</Text>}
             </TouchableOpacity>
           </View>
         </Pressable>
@@ -124,7 +154,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.colors.surfaceSecondary,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -184,7 +214,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#059669',
+    backgroundColor: theme.colors.success,
   },
   confirmText: { fontSize: 15, fontWeight: '600', color: '#FFF' },
 });

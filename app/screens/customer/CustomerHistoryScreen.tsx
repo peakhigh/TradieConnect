@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, ActivityIndicator } from 'react-native';
-import { Container } from '../../components/UI/Container';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Page, PageHeader, Grid, Card, Badge, StatTile, statusTone } from '../../components/layout';
 import { EmptyState } from '../../components/UI/EmptyState';
 import { SimpleButton as Button } from '../../components/UI/SimpleButton';
 import { useAuth } from '../../context/AuthContext';
 import { useFetchDocs } from '../../hooks/useFetchDocs';
 import { theme } from '../../theme/theme';
-import { Calendar, DollarSign, Star, MapPin } from 'lucide-react-native';
-import { formatCurrency, timestampToReadable } from '../../utils/helpers';
+import { useResponsive } from '../../hooks/useResponsive';
+import { Calendar, DollarSign, Star, MapPin, CheckCircle2, Pencil } from 'lucide-react-native';
+import { CompleteJobModal } from '../../components/customer/CompleteJobModal';
+import { canEditReview } from '../../services/reviewsService';
+import { formatCurrency, formatCompactCurrency, timestampToReadable } from '../../utils/helpers';
 
 interface ServiceRequestDoc {
   id: string;
@@ -18,6 +21,8 @@ interface ServiceRequestDoc {
   suburb?: string;
   status: string;
   rating?: number;
+  review?: string;
+  reviewEditedAt?: any;
   finalPrice?: number;
   createdAt: any;
   completedAt?: any;
@@ -27,8 +32,10 @@ const PAGE_SIZE = 30;
 
 export default function CustomerHistoryScreen() {
   const { user } = useAuth();
+  const { isPhone } = useResponsive();
   const [page, setPage] = useState(1);
   const [requests, setRequests] = useState<ServiceRequestDoc[]>([]);
+  const [editing, setEditing] = useState<ServiceRequestDoc | null>(null);
 
   const { documents: pageDocs, loading, totalCount } = useFetchDocs<ServiceRequestDoc>({
     collectionName: 'serviceRequests',
@@ -54,184 +61,135 @@ export default function CustomerHistoryScreen() {
 
   const hasMore = requests.length < totalCount;
 
-  const getStatusBadgeStyle = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return { bg: theme.colors.success + '20', text: theme.colors.success };
-      case 'cancelled':
-        return { bg: theme.colors.error + '20', text: theme.colors.error };
-      default:
-        return { bg: theme.colors.text.secondary + '20', text: theme.colors.text.secondary };
-    }
-  };
+  const completed = requests.filter((r) => r.status === 'completed');
+  const spent = completed.reduce((sum, r) => sum + (r.finalPrice || 0), 0);
 
   return (
-    <Container scrollable={false} style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Request History</Text>
-            <Text style={styles.subtitle}>Your completed and cancelled requests</Text>
-          </View>
+    <Page>
+      <PageHeader title="History" subtitle="Your completed and cancelled jobs." />
 
-          {loading && requests.length === 0 ? (
-            <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
-          ) : requests.length === 0 ? (
-            <EmptyState
-              title="No History Yet"
-              message="Completed and cancelled requests will appear here."
-            />
-          ) : (
-            requests.map((request) => {
-              const statusStyle = getStatusBadgeStyle(request.status);
-              const tradeDisplay = request.trades?.join(', ') || request.tradeType || 'Service';
-              const locationDisplay = request.postcode || request.suburb || '';
+      {requests.length > 0 ? (
+        <Grid columns={{ phone: 3 }} gap={10} style={styles.stats}>
+          <StatTile label={hasMore ? 'Jobs shown' : 'Jobs'} value={requests.length} icon={isPhone ? undefined : Calendar} tone="neutral" />
+          <StatTile label="Completed" value={completed.length} icon={isPhone ? undefined : CheckCircle2} tone="success" />
+          <StatTile label="Spent" value={formatCompactCurrency(spent)} icon={isPhone ? undefined : DollarSign} tone="brand" />
+        </Grid>
+      ) : null}
 
-              return (
-                <View key={request.id} style={styles.requestCard}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.cardHeaderLeft}>
-                      <Text style={styles.tradeType}>{tradeDisplay}</Text>
-                      {locationDisplay ? (
-                        <View style={styles.locationRow}>
-                          <MapPin size={12} color={theme.colors.text.secondary} />
-                          <Text style={styles.postcode}>{locationDisplay}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-                      <Text style={[styles.statusText, { color: statusStyle.text }]}>
-                        {request.status === 'completed' ? 'Completed' : 'Cancelled'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.cardBody}>
+      {loading && requests.length === 0 ? (
+        <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
+      ) : requests.length === 0 ? (
+        <EmptyState title="No history yet" message="Completed and cancelled jobs will appear here." />
+      ) : (
+        <Grid columns={{ phone: 1, tablet: 2, wide: 3 }} gap={12}>
+          {requests.map((request) => {
+            const tradeDisplay = request.trades?.join(', ') || request.tradeType || 'Service';
+            const locationDisplay = request.postcode || request.suburb || '';
+            const isDone = request.status === 'completed';
+            return (
+              <Card key={request.id} style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.tradeType} numberOfLines={1}>{tradeDisplay}</Text>
+                  <Badge label={isDone ? 'Completed' : 'Cancelled'} tone={statusTone(request.status)} />
+                </View>
+                <View style={styles.cardBody}>
+                  {locationDisplay ? (
                     <View style={styles.metaItem}>
-                      <Calendar size={14} color={theme.colors.text.secondary} />
-                      <Text style={styles.metaText}>
-                        {timestampToReadable(request.createdAt)}
-                      </Text>
+                      <MapPin size={14} color={theme.colors.text.tertiary} />
+                      <Text style={styles.metaText}>{locationDisplay}</Text>
                     </View>
-
-                    {request.status === 'completed' && request.finalPrice != null && (
-                      <View style={styles.metaItem}>
-                        <DollarSign size={14} color={theme.colors.success} />
-                        <Text style={styles.metaText}>{formatCurrency(request.finalPrice)}</Text>
-                      </View>
-                    )}
-
-                    {request.status === 'completed' && request.rating != null && (
-                      <View style={styles.metaItem}>
-                        <Star size={14} color={theme.colors.warning} />
-                        <Text style={styles.metaText}>{request.rating}/5</Text>
-                      </View>
-                    )}
+                  ) : null}
+                  <View style={styles.metaItem}>
+                    <Calendar size={14} color={theme.colors.text.tertiary} />
+                    <Text style={styles.metaText}>{timestampToReadable(request.createdAt)}</Text>
                   </View>
                 </View>
-              );
-            })
-          )}
+                {isDone && (request.finalPrice != null || request.rating != null) ? (
+                  <View style={styles.footer}>
+                    {request.finalPrice != null ? <Text style={styles.price}>{formatCurrency(request.finalPrice)}</Text> : <View />}
+                    {request.rating != null ? (
+                      <View style={styles.metaItem}>
+                        <Star size={15} color={theme.colors.accent} fill={theme.colors.accent} />
+                        <Text style={styles.rating}>{request.rating}/5</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+                {isDone && request.rating != null ? (
+                  <View style={styles.reviewBox}>
+                    {request.review ? (
+                      <Text style={styles.reviewText} numberOfLines={4}>“{request.review}”</Text>
+                    ) : (
+                      <Text style={styles.reviewEmpty}>No written review.</Text>
+                    )}
+                    <View style={styles.reviewFooter}>
+                      <Text style={styles.reviewMeta}>{request.reviewEditedAt ? 'Edited' : 'Your review'}</Text>
+                      {canEditReview(request.completedAt) ? (
+                        <Button
+                          title="Edit review"
+                          leftIcon={<Pencil size={14} color={theme.colors.primary} />}
+                          variant="ghost"
+                          size="small"
+                          onPress={() => setEditing(request)}
+                          testID={`btn-edit-review-${request.id}`}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
+              </Card>
+            );
+          })}
+        </Grid>
+      )}
 
-          {hasMore && requests.length > 0 ? (
-            <View style={styles.loadMore}>
-              <Button
-                title={loading ? 'Loading...' : `Show more (${totalCount - requests.length} left)`}
-                onPress={() => setPage((p) => p + 1)}
-                variant="outline"
-                size="small"
-                disabled={loading}
-              />
-            </View>
-          ) : null}
+      {hasMore && requests.length > 0 ? (
+        <View style={styles.loadMore}>
+          <Button
+            title={loading ? 'Loading…' : `Show more (${totalCount - requests.length} left)`}
+            onPress={() => setPage((p) => p + 1)}
+            variant="outline"
+            disabled={loading}
+          />
         </View>
-      </ScrollView>
-    </Container>
+      ) : null}
+      <CompleteJobModal
+        mode="edit"
+        visible={!!editing}
+        onClose={() => setEditing(null)}
+        serviceRequestId={editing?.id || ''}
+        tradeLabel={editing?.trades?.join(', ') || editing?.tradeType}
+        initialRating={editing?.rating || 0}
+        initialReview={editing?.review || ''}
+        onCompleted={({ rating, review }) => {
+          const id = editing?.id;
+          // History is a one-off read, so patch the edited card in place.
+          setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, rating, review, reviewEditedAt: new Date() } : r)));
+        }}
+      />
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  stats: { marginBottom: 20 },
+  loader: { marginTop: 32 },
+  loadMore: { alignItems: 'center', marginTop: 20 },
+  card: { height: '100%' },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  tradeType: { flexShrink: 1, fontSize: theme.fontSize.lg, fontWeight: '700', color: theme.colors.text.primary },
+  cardBody: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaText: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary },
+  footer: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border.light,
   },
-  content: {
-    padding: theme.spacing.lg,
-  },
-  header: {
-    marginBottom: theme.spacing.xl,
-  },
-  title: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.xxl : theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold as any,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing.xs,
-  },
-  subtitle: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.text.secondary,
-  },
-  loadMore: {
-    alignItems: 'center',
-    marginTop: theme.spacing.lg,
-  },
-  loader: {
-    marginTop: theme.spacing.xl,
-  },
-  requestCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    marginBottom: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border.light,
-    ...theme.shadows.sm,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: theme.spacing.md,
-  },
-  cardHeaderLeft: {
-    flex: 1,
-    marginRight: theme.spacing.sm,
-  },
-  tradeType: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.semibold as any,
-    color: theme.colors.text.primary,
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  postcode: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-  },
-  statusBadge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: theme.borderRadius.sm,
-  },
-  statusText: {
-    fontSize: theme.fontSize.xs,
-    fontWeight: theme.fontWeight.medium as any,
-  },
-  cardBody: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.lg,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  metaText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-  },
+  price: { fontSize: theme.fontSize.lg, fontWeight: '800', color: theme.colors.text.primary },
+  rating: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.text.primary },
+  reviewBox: { marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: theme.colors.surfaceSecondary },
+  reviewText: { fontSize: theme.fontSize.sm, lineHeight: 20, color: theme.colors.text.primary, fontStyle: 'italic' },
+  reviewEmpty: { fontSize: theme.fontSize.sm, color: theme.colors.text.tertiary },
+  reviewFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  reviewMeta: { fontSize: theme.fontSize.xs, color: theme.colors.text.tertiary },
 });

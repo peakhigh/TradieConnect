@@ -137,7 +137,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg },
+  content: { padding: theme.spacing.lg, width: '100%', maxWidth: 820, alignSelf: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: theme.colors.text.primary, marginBottom: 20 },
   sectionTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.text.secondary, marginBottom: 8, marginTop: 8 },
   card: {

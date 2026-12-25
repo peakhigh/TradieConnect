@@ -54,6 +54,8 @@ export interface ServiceRequestDoc {
 export interface ExplorerRequest extends ServiceRequestDoc {
   isUnlocked: boolean;
   distance?: number;
+  /** Distance came from region centroids (shown as "~"). */
+  distanceApprox?: boolean;
 }
 
 // Filter Types

@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useMemo } from 'react';
+import { Home, Search, History, User, MessageCircle, TrendingUp, Wallet, Bell, Settings, HelpCircle } from 'lucide-react-native';
 import TradieDashboard from '../screens/tradie/TradieDashboard';
 import ExplorerScreen from '../screens/tradie/ExplorerScreen';
 import TradieHistoryScreen from '../screens/tradie/TradieHistoryScreen';
@@ -9,129 +9,64 @@ import InsightsScreen from '../screens/tradie/InsightsScreen';
 import SuburbRankingsScreen from '../screens/tradie/SuburbRankingsScreen';
 import SuburbDetailScreen from '../screens/tradie/SuburbDetailScreen';
 import TradeOpportunityScreen from '../screens/tradie/TradeOpportunityScreen';
-import { Home, Search, History, User, MessageCircle, TrendingUp } from 'lucide-react-native';
-import WebLayout from './WebLayout';
-import BottomTabBar, { TabItem } from './BottomTabBar';
-import { AppNavigationProvider } from './NavigationContext';
-
 import ChatListScreen from '../screens/chat/ChatListScreen';
 import ChatScreen from '../screens/chat/ChatScreen';
 import WalletScreen from '../screens/tradie/WalletScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import HelpScreen from '../screens/HelpScreen';
+import AppShell, { ShellRoute, ShellNavItem } from './AppShell';
 import { useUser } from '../context/UserContext';
+import { useNotifications } from '../context/NotificationsContext';
 
-const WEB_SIDEBAR_BREAKPOINT = 768;
-
-const TRADIE_TABS: TabItem[] = [
-  { name: 'Dashboard', label: 'Home', icon: Home },
-  { name: 'Explorer', label: 'Jobs', icon: Search },
-  { name: 'History', label: 'History', icon: History },
-  { name: 'Messages', label: 'Messages', icon: MessageCircle },
-  { name: 'Profile', label: 'Profile', icon: User },
+const ROUTES: ShellRoute[] = [
+  { name: 'Dashboard', path: '/tradie/dashboard', component: TradieDashboard, title: 'Home' },
+  { name: 'Explorer', path: '/tradie/explorer', component: ExplorerScreen, title: 'Find jobs' },
+  { name: 'History', path: '/tradie/history', component: TradieHistoryScreen, title: 'My jobs' },
+  { name: 'Messages', path: '/tradie/messages', component: ChatListScreen, title: 'Messages' },
+  { name: 'Chat', path: '/tradie/messages/chat', component: ChatScreen, title: 'Chat', needsParams: ['chatRoomId'], fallback: 'Messages', immersive: true },
+  // The request / quote being edited are passed as objects, so a refreshed
+  // URL can't rebuild the form: fall back to the Explorer.
+  { name: 'SubmitQuote', path: '/tradie/submit-quote', component: SubmitQuoteScreen, title: 'Quote', needsParams: ['request'], fallback: 'Explorer' },
+  { name: 'Wallet', path: '/tradie/wallet', component: WalletScreen, title: 'Wallet' },
+  { name: 'Insights', path: '/tradie/insights', component: InsightsScreen, title: 'Insights' },
+  { name: 'SuburbRankings', path: '/tradie/insights/rankings', component: SuburbRankingsScreen, title: 'Suburb rankings' },
+  { name: 'SuburbDetail', path: '/tradie/insights/suburb', component: SuburbDetailScreen, title: 'Suburb', needsParams: ['suburbKey'], fallback: 'Insights' },
+  { name: 'TradeOpportunity', path: '/tradie/insights/trades', component: TradeOpportunityScreen, title: 'Trade opportunities' },
+  { name: 'Profile', path: '/tradie/profile', component: TradieProfileScreen, title: 'Profile' },
+  { name: 'Notifications', path: '/tradie/notifications', component: NotificationsScreen, title: 'Notifications' },
+  { name: 'Settings', path: '/tradie/settings', component: SettingsScreen, title: 'Settings' },
+  { name: 'Help', path: '/tradie/help', component: HelpScreen, title: 'Help & FAQ' },
 ];
 
-function renderScreen(activeRoute: string, routeParams?: any) {
-  switch (activeRoute) {
-    case 'Dashboard': return <TradieDashboard />;
-    case 'Explorer': return <ExplorerScreen />;
-    case 'History': return <TradieHistoryScreen />;
-    case 'Messages': return <ChatListScreen />;
-    case 'Chat': return <ChatScreen chatRoomId={routeParams?.chatRoomId} otherPartyName={routeParams?.otherPartyName} />;
-    case 'Profile': return <TradieProfileScreen />;
-    case 'SubmitQuote': return <SubmitQuoteScreen request={routeParams?.request} editQuote={routeParams?.editQuote} />;
-    case 'Wallet': return <WalletScreen />;
-    case 'Insights': return <InsightsScreen />;
-    case 'SuburbRankings': return <SuburbRankingsScreen />;
-    case 'SuburbDetail': return <SuburbDetailScreen suburbKey={routeParams?.suburbKey} suburb={routeParams?.suburb} postcode={routeParams?.postcode} />;
-    case 'TradeOpportunity': return <TradeOpportunityScreen />;
-    case 'Notifications': return <NotificationsScreen />;
-    case 'Settings': return <SettingsScreen />;
-    case 'Help': return <HelpScreen />;
-    default: return <TradieDashboard />;
-  }
-}
-
-// --- WEB WIDE: Sidebar layout ---
-function TradieWebLayout() {
-  const [activeRoute, setActiveRoute] = useState('Dashboard');
-  const [routeParams, setRouteParams] = useState<any>(null);
-
-  const navContext = useMemo(() => ({
-    navigate: (screen: string, params?: any) => {
-      setActiveRoute(screen);
-      setRouteParams(params || null);
-    },
-    activeRoute,
-    routeParams,
-  }), [activeRoute, routeParams]);
-
-  return (
-    <AppNavigationProvider value={navContext}>
-      <WebLayout activeRoute={activeRoute} onNavigate={(route) => { setActiveRoute(route); setRouteParams(null); }}>
-        {renderScreen(activeRoute, routeParams)}
-      </WebLayout>
-    </AppNavigationProvider>
-  );
-}
-
-// --- MOBILE / NARROW WEB: Bottom tabs layout ---
-function TradieMobileLayout() {
-  const [activeRoute, setActiveRoute] = useState('Dashboard');
-  const [routeParams, setRouteParams] = useState<any>(null);
-  const { unreadMessageCount } = useUser();
-
-  const navContext = useMemo(() => ({
-    navigate: (screen: string, params?: any) => {
-      setActiveRoute(screen);
-      setRouteParams(params || null);
-    },
-    activeRoute,
-    routeParams,
-  }), [activeRoute, routeParams]);
-
-  // Hide bottom tabs on Chat screen
-  const showTabs = activeRoute !== 'Chat' && activeRoute !== 'SubmitQuote'
-    && activeRoute !== 'SuburbRankings' && activeRoute !== 'SuburbDetail' && activeRoute !== 'TradeOpportunity';
-
-  const tabs = useMemo<TabItem[]>(() => TRADIE_TABS.map((t) =>
-    t.name === 'Messages' ? { ...t, badge: unreadMessageCount } : t
-  ), [unreadMessageCount]);
-
-  return (
-    <AppNavigationProvider value={navContext}>
-      <View style={styles.mobileContainer}>
-        <View style={styles.screenContent}>
-          {renderScreen(activeRoute, routeParams)}
-        </View>
-        {showTabs && (
-          <BottomTabBar
-            tabs={tabs}
-            activeTab={activeRoute}
-            onTabPress={(tab) => { setActiveRoute(tab); setRouteParams(null); }}
-          />
-        )}
-      </View>
-    </AppNavigationProvider>
-  );
-}
-
-// --- MAIN EXPORT ---
 export default function TradieTabs() {
-  const { width } = useWindowDimensions();
+  const { unreadMessageCount } = useUser();
+  const { unreadCount } = useNotifications();
 
-  if (Platform.OS === 'web' && width >= WEB_SIDEBAR_BREAKPOINT) {
-    return <TradieWebLayout />;
-  }
-  return <TradieMobileLayout />;
+  const nav = useMemo(() => {
+    const primary: ShellNavItem[] = [
+      { route: 'Dashboard', label: 'Home', icon: Home },
+      { route: 'Explorer', label: 'Find jobs', icon: Search },
+      { route: 'History', label: 'My jobs', icon: History },
+      { route: 'Messages', label: 'Messages', icon: MessageCircle, badge: unreadMessageCount },
+      { route: 'Insights', label: 'Insights', icon: TrendingUp },
+      { route: 'Wallet', label: 'Wallet', icon: Wallet },
+      { route: 'Profile', label: 'Profile', icon: User },
+    ];
+    const secondary: ShellNavItem[] = [
+      { route: 'Notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+      { route: 'Settings', label: 'Settings', icon: Settings },
+      { route: 'Help', label: 'Help & FAQ', icon: HelpCircle },
+    ];
+    const tabs: ShellNavItem[] = [
+      primary[0],
+      { ...primary[1], label: 'Jobs' },
+      primary[2],
+      primary[3],
+      primary[6],
+    ];
+    return { primary, secondary, tabs };
+  }, [unreadMessageCount, unreadCount]);
+
+  return <AppShell routes={ROUTES} home="Dashboard" roleLabel="Tradie" {...nav} />;
 }
-
-const styles = StyleSheet.create({
-  mobileContainer: {
-    flex: 1,
-  },
-  screenContent: {
-    flex: 1,
-  },
-});

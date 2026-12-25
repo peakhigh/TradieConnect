@@ -65,8 +65,13 @@ export const completeServiceRequest = https.onCall(async (request) => {
       );
     }
 
-    const quoteSnap = req.acceptedQuoteId
+    // Prefer the stored accepted quote id; fall back to looking the accepted
+    // quote up by job when it's missing or stale.
+    const byId = req.acceptedQuoteId
       ? await tx.get(db.collection('quotes').doc(req.acceptedQuoteId))
+      : null;
+    const quoteSnap = byId?.exists
+      ? byId
       : (await tx.get(db.collection('quotes')
           .where('serviceRequestId', '==', serviceRequestId)
           .where('status', '==', 'accepted')
@@ -75,17 +80,21 @@ export const completeServiceRequest = https.onCall(async (request) => {
     const tradieRef = quoteData?.tradieId ? db.collection('users').doc(quoteData.tradieId) : null;
     const tradieData = tradieRef ? (await tx.get(tradieRef)).data() : undefined;
 
+    const jobValue = quoteData?.totalPrice || 0;
+    const reviewRef = quoteData && tradieRef ? db.collection('reviews').doc() : null;
+
     // Update service request status
     tx.update(requestRef, {
       status: 'completed',
       completedAt: FieldValue.serverTimestamp(),
       rating,
       review: reviewText,
+      ...(jobValue > 0 ? { finalPrice: jobValue } : {}),
+      ...(reviewRef ? { reviewId: reviewRef.id } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    const jobValue = quoteData?.totalPrice || 0;
-    if (!quoteData || !tradieRef) return { serviceRequestData: req, acceptedValue: jobValue };
+    if (!quoteData || !tradieRef || !reviewRef) return { serviceRequestData: req, acceptedValue: jobValue };
 
     // Update tradie's rating and total jobs
     const tradieUpdate: Record<string, any> = {};
@@ -99,7 +108,7 @@ export const completeServiceRequest = https.onCall(async (request) => {
 
     // Persist a per-review record so reviews can be listed on the tradie's
     // profile (the rolling average on the user doc loses the individual text).
-    tx.set(db.collection('reviews').doc(), {
+    tx.set(reviewRef, {
       tradieId: quoteData.tradieId,
       customerId,
       customerName,

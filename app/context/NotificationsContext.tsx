@@ -1,5 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Platform } from 'react-native';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   db,
   collection,
@@ -10,6 +9,7 @@ import {
   onSnapshot,
   doc,
   updateDoc,
+  writeBatch,
 } from '../services/firebase';
 import { useAuth } from './AuthContext';
 import { secureError } from '../utils/logger';
@@ -43,6 +43,9 @@ export const useNotifications = () => {
   return ctx;
 };
 
+/** The bell shows the latest 50; older ones aren't worth a live read. */
+const NOTIFICATIONS_LIMIT = 50;
+
 const toDate = (value: any): Date => {
   if (!value) return new Date();
   if (value?.toDate) return value.toDate();
@@ -53,9 +56,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
-  // Optimistic local read overrides (instant UI on mobile where we don't subscribe live).
+  // Optimistic local read overrides so the badge clears instantly.
   const [localReadIds, setLocalReadIds] = useState<Set<string>>(new Set());
-  const subscribe = Platform.OS === 'web';
 
   useEffect(() => {
     if (!user?.id) {
@@ -68,7 +70,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       collection(db, 'notifications'),
       where('userId', '==', user.id),
       orderBy('createdAt', 'desc'),
-      limit(100)
+      limit(NOTIFICATIONS_LIMIT)
     );
 
     const handle = (snapshot: any) => {
@@ -91,22 +93,13 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       setLoading(false);
     };
 
-    if (subscribe) {
-      const unsub = onSnapshot(q, handle, (e) => {
-        secureError('Notifications subscription error:', e);
-        setLoading(false);
-      });
-      return unsub;
-    }
-
-    // Mobile: one-shot read (push handles the live case; refresh on focus elsewhere).
-    import('firebase/firestore').then(({ getDocs }) => {
-      getDocs(q).then(handle).catch((e) => {
-        secureError('Notifications fetch error:', e);
-        setLoading(false);
-      });
+    // Live on every platform: a one-shot read on native left the bell badge
+    // stale until the next sign-in. The listener only re-sends changed docs.
+    return onSnapshot(q, handle, (e) => {
+      secureError('Notifications subscription error:', e);
+      setLoading(false);
     });
-  }, [user?.id, subscribe]);
+  }, [user?.id]);
 
   const merged = useMemo(() => {
     if (localReadIds.size === 0) return notifications;
@@ -135,19 +128,26 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       unread.forEach((n) => next.add(n.id));
       return next;
     });
-    await Promise.all(
-      unread.map((n) => updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}))
-    );
+    // One batched write (max 500 ops) instead of a request per notification.
+    try {
+      for (let i = 0; i < unread.length; i += 500) {
+        const batch = writeBatch(db);
+        unread.slice(i, i + 500).forEach((n) => batch.update(doc(db, 'notifications', n.id), { read: true }));
+        await batch.commit();
+      }
+    } catch (e) {
+      secureError('markAllAsRead error:', e);
+    }
   }, [merged]);
 
-  const value: NotificationsContextType = {
+  const value = useMemo<NotificationsContextType>(() => ({
     notifications: merged,
     unreadCount,
     unreadMessageCount,
     loading,
     markAsRead,
     markAllAsRead,
-  };
+  }), [merged, unreadCount, unreadMessageCount, loading, markAsRead, markAllAsRead]);
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 };

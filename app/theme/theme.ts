@@ -7,6 +7,8 @@ export const theme = {
     primary: palette.primary,
     primaryDark: palette.primaryDark,
     primaryLight: palette.primaryLight,
+    accent: palette.accent,
+    accentLight: palette.accentLight,
     secondary: palette.secondary,
     success: palette.success,
     successLight: palette.successLight,
@@ -145,17 +147,17 @@ export const theme = {
   },
   
   fontSize: {
-    xxs: Platform.OS === 'web' ? 10 : 9,
-    xs: Platform.OS === 'web' ? 12 : 10,
-    sm: Platform.OS === 'web' ? 14 : 12,
-    md: Platform.OS === 'web' ? 16 : 14,
-    lg: Platform.OS === 'web' ? 18 : 16,
-    xl: Platform.OS === 'web' ? 20 : 18,
-    xxl: Platform.OS === 'web' ? 24 : 20,
-    xxxl: Platform.OS === 'web' ? 30 : 24,
-    xxxxl: Platform.OS === 'web' ? 36 : 28,
+    xxs: 10,
+    xs: 12,
+    sm: 14,
+    md: 16,
+    lg: 18,
+    xl: 20,
+    xxl: 24,
+    xxxl: 30,
+    xxxxl: 36,
   },
-  
+
   lineHeight: {
     tight: 1.2,
     normal: 1.5,

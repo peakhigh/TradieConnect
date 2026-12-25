@@ -144,7 +144,7 @@ export function PhoneDemoNative() {
     <View style={styles.wrapper}>
       <View style={styles.pill}>
         <View style={styles.pillDot} />
-        <Text style={styles.pillText}>LIVE DEMO · TAP AROUND</Text>
+        <Text style={styles.pillText}>APP PREVIEW · SAMPLE DATA</Text>
       </View>
 
       <View style={styles.phone}>

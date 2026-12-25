@@ -1,18 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import { View, Text, StyleSheet, Platform, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { secureLog, secureError } from '../../utils/logger';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SimpleButton as Button } from '../../components/UI/SimpleButton';
 import { Input } from '../../components/UI/Input';
-import { Container } from '../../components/UI/Container';
 import { theme } from '../../theme/theme';
-import { createCrossPlatformStyle } from '../../theme/crossPlatform';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { Phone, Shield, Home, Wrench } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import { db, doc, setDoc, getDoc, sendPhoneOtp } from '../../services/firebase';
+import type { ConfirmationResult } from '../../services/firebase';
 import { useAlert } from '../../components/UI/AlertProvider';
 import { featureFlags } from '../../utils/featureFlags';
 
@@ -22,11 +20,13 @@ type RootStackParamList = {
 
 type LoginScreenRouteProp = RouteProp<RootStackParamList, 'Login'>;
 
-const { width } = Dimensions.get('window');
-const isWeb = Platform.OS === 'web';
 
 export default function LoginScreen() {
   const route = useRoute<LoginScreenRouteProp>();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Brand panel beside the form on wide screens (web, tablets).
+  const showSidePanel = width >= 900;
   
   // Determine userType from route params or URL
   const getUserType = (): 'customer' | 'tradie' => {
@@ -52,7 +52,8 @@ export default function LoginScreen() {
   
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  
+  const confirmationRef = useRef<ConfirmationResult | null>(null);
+
   const { control, handleSubmit, watch, formState: { errors }, setError, clearErrors, reset, setValue } = useForm({
     defaultValues: {
       phoneNumber: '',
@@ -86,9 +87,6 @@ export default function LoginScreen() {
     clearErrors('phoneNumber');
     setLoading(true);
     try {
-      const { RecaptchaVerifier, signInWithPhoneNumber } = await import('firebase/auth');
-      const { auth } = await import('../../services/firebase');
-      
       // Format phone number for Firebase (add +61 prefix). Strip whitespace first,
       // as validatePhoneNumber does, or "0405 724 199" becomes a different account.
       const phone = data.phoneNumber.replace(/\s/g, '');
@@ -98,25 +96,9 @@ export default function LoginScreen() {
         ? phone
         : '+61' + phone;
       
-      // Create reCAPTCHA verifier for web (skipped when SKIP_CAPTCHA is set,
-      // e.g. local testing against the auth emulator).
-      if (
-        !featureFlags.skipCaptcha &&
-        Platform.OS === 'web' &&
-        typeof window !== 'undefined' &&
-        !window.recaptchaVerifier
-      ) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          size: 'invisible',
-          callback: () => {}
-        });
-      }
-      
-      const appVerifier = !featureFlags.skipCaptcha && Platform.OS === 'web' && typeof window !== 'undefined' ? window.recaptchaVerifier : undefined;
-      const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, appVerifier);
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.confirmationResult = confirmationResult;
-      }
+      // Web uses an invisible reCAPTCHA (skipped when SKIP_CAPTCHA is set, e.g.
+      // against the auth emulator); native SDKs verify the app themselves.
+      confirmationRef.current = await sendPhoneOtp(formattedPhone, { skipCaptcha: featureFlags.skipCaptcha });
       
 
       // Clear OTP field when switching to OTP screen
@@ -145,7 +127,7 @@ export default function LoginScreen() {
     clearErrors('otp');
     setLoading(true);
     try {
-      const confirmationResult = Platform.OS === 'web' && typeof window !== 'undefined' ? window.confirmationResult : null;
+      const confirmationResult = confirmationRef.current;
       if (!confirmationResult) {
         throw new Error('No confirmation result found');
       }
@@ -216,383 +198,162 @@ export default function LoginScreen() {
     }
   };
 
-  const getUserTypeInfo = () => {
-    if (userType === 'customer') {
-      return {
-        title: 'Welcome Customer',
-        subtitle: 'Find trusted tradies for your home projects',
-        icon: <Home size={64} color={theme.colors.text.inverse} />,
-        color: theme.colors.primary
-      };
-    } else {
-      return {
-        title: 'Welcome Tradie',
-        subtitle: 'Connect with customers and grow your business',
-        icon: <Wrench size={64} color={theme.colors.text.inverse} />,
-        color: theme.colors.secondary
-      };
-    }
-  };
+  const isTradie = userType === 'tradie';
+  const intro = isTradie
+    ? { title: 'Find work near you', subtitle: 'Browse jobs for free, unlock the ones you want and send quotes.', icon: Wrench }
+    : userType === 'customer'
+      ? { title: 'Get quotes for your job', subtitle: 'Post for free and compare quotes from local tradies.', icon: Home }
+      : { title: 'Welcome back', subtitle: 'Sign in with your mobile number.', icon: Phone };
+  const IntroIcon = intro.icon;
 
-  const userInfo = getUserTypeInfo();
+  const form = (
+    <View style={[styles.loginForm, !showSidePanel && styles.loginFormPhone]}>
+      <Text style={styles.formTitle}>{otpSent ? 'Enter your code' : 'Sign in or sign up'}</Text>
+      <Text style={styles.formSubtitle}>
+        {otpSent
+          ? `We sent a 6-digit code to ${watch('phoneNumber')}`
+          : "Enter your mobile number. We'll text you a code."}
+      </Text>
 
-  const renderLeftSide = () => (
-    <LinearGradient
-      colors={[userInfo.color, theme.colors.primaryDark]}
-      style={styles.leftSide}
-    >
-      <View style={styles.leftContent}>
-        {userInfo.icon}
-        <Text style={styles.leftTitle}>{userInfo.title}</Text>
-        <Text style={styles.leftSubtitle}>{userInfo.subtitle}</Text>
-        
-        <View style={styles.features}>
-          <View style={styles.feature}>
-            <Shield size={24} color={theme.colors.text.inverse} />
-            <Text style={styles.featureText}>Secure & Verified</Text>
-          </View>
-          <View style={styles.feature}>
-            <Phone size={24} color={theme.colors.text.inverse} />
-            <Text style={styles.featureText}>Quick OTP Login</Text>
-          </View>
-        </View>
-      </View>
-    </LinearGradient>
-  );
-
-  const renderRightSide = () => (
-    <View style={styles.rightSide}>
-      <View style={styles.loginForm}>
-        <Text style={styles.formTitle}>
-          {otpSent ? 'Enter Verification Code' : 'Welcome'}
-        </Text>
-        
-        <Text style={styles.formSubtitle}>
-          {otpSent 
-            ? `We've sent a 6-digit code to ${watch('phoneNumber')}`
-            : 'Enter your mobile number to get started'
-          }
-        </Text>
-
-        {!otpSent ? (
-          <>
-            <Controller
-              control={control}
-              name="phoneNumber"
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  label="Mobile Number"
-                  placeholder="0412 345 678"
-                  value={value}
-                  onChangeText={onChange}
-                  keyboardType="phone-pad"
-                  style={[styles.input, errors.phoneNumber && styles.errorInput]}
-                  onSubmitEditing={() => handleSubmit(handleSendOtp)()}
-                  returnKeyType="send"
-                />
-              )}
-            />
-            {errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber.message}</Text>}
-
-            <Button
-              title="Send OTP"
-              onPress={handleSubmit(handleSendOtp)}
-              loading={loading}
-              fullWidth
-              style={styles.button}
-            />
-          </>
-        ) : (
-          <>
-            <Controller
-              control={control}
-              name="otp"
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  label="Verification Code"
-                  placeholder="123456"
-                  value={value}
-                  onChangeText={onChange}
-                  keyboardType="numeric"
-                  maxLength={6}
-                  style={[styles.input, errors.otp && styles.errorInput]}
-                  onSubmitEditing={() => handleSubmit(handleVerifyOtp)()}
-                  returnKeyType="send"
-                />
-              )}
-            />
-            {errors.otp && <Text style={styles.errorText}>{errors.otp.message}</Text>}
-
-            <Button
-              title="Verify & Login"
-              onPress={handleSubmit(handleVerifyOtp)}
-              loading={loading}
-              fullWidth
-              style={styles.button}
-            />
-
-            <Button
-              title="Resend OTP"
-              onPress={() => {
-                setOtpSent(false);
-                setValue('otp', '');
-                clearErrors();
-              }}
-              variant="outline"
-              fullWidth
-              style={styles.resendButton}
-            />
-          </>
-        )}
-      </View>
+      {!otpSent ? (
+        <>
+          <Controller
+            control={control}
+            name="phoneNumber"
+            render={({ field: { onChange, value } }) => (
+              <Input
+                label="Mobile Number"
+                placeholder="0412 345 678"
+                value={value}
+                onChangeText={onChange}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                style={[styles.input, errors.phoneNumber && styles.errorInput]}
+                onSubmitEditing={() => handleSubmit(handleSendOtp)()}
+                returnKeyType="send"
+              />
+            )}
+          />
+          {errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber.message}</Text>}
+          <Button title="Send OTP" onPress={handleSubmit(handleSendOtp)} loading={loading} fullWidth size="large" style={styles.button} />
+        </>
+      ) : (
+        <>
+          <Controller
+            control={control}
+            name="otp"
+            render={({ field: { onChange, value } }) => (
+              <Input
+                label="Verification Code"
+                placeholder="123456"
+                value={value}
+                onChangeText={onChange}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                maxLength={6}
+                style={[styles.input, errors.otp && styles.errorInput]}
+                onSubmitEditing={() => handleSubmit(handleVerifyOtp)()}
+                returnKeyType="send"
+              />
+            )}
+          />
+          {errors.otp && <Text style={styles.errorText}>{errors.otp.message}</Text>}
+          <Button title="Verify & Login" onPress={handleSubmit(handleVerifyOtp)} loading={loading} fullWidth size="large" style={styles.button} />
+          <Button
+            title="Use a different number"
+            onPress={() => {
+              setOtpSent(false);
+              setValue('otp', '');
+              clearErrors();
+            }}
+            variant="ghost"
+            fullWidth
+            style={styles.resendButton}
+          />
+        </>
+      )}
     </View>
   );
 
-  if (isWeb && width > 768) {
+  const recaptcha = Platform.OS === 'web' ? (
+    <View style={{ position: 'absolute', top: -1000, left: -1000 }}>
+      <div id="recaptcha-container"></div>
+    </View>
+  ) : null;
+
+  if (showSidePanel) {
     return (
       <View style={styles.webContainer}>
-        {renderLeftSide()}
-        {renderRightSide()}
-        {Platform.OS === 'web' && (
-          <View style={{ position: 'absolute', top: -1000, left: -1000 }}>
-            <div id="recaptcha-container"></div>
+        <View style={styles.leftSide}>
+          <View style={styles.leftContent}>
+            <View style={styles.leftIcon}><IntroIcon size={28} color={theme.colors.primary} /></View>
+            <Text style={styles.leftTitle}>{intro.title}</Text>
+            <Text style={styles.leftSubtitle}>{intro.subtitle}</Text>
+            <View style={styles.features}>
+              <View style={styles.feature}>
+                <Phone size={20} color={theme.colors.accent} />
+                <Text style={styles.featureText}>No passwords: sign in with a text code</Text>
+              </View>
+              <View style={styles.feature}>
+                <Shield size={20} color={theme.colors.accent} />
+                <Text style={styles.featureText}>Your number stays private until you choose to share it</Text>
+              </View>
+            </View>
           </View>
-        )}
+        </View>
+        <View style={styles.rightSide}>{form}</View>
+        {recaptcha}
       </View>
     );
   }
 
   return (
-    <View style={[styles.mobileContainer, { backgroundColor: userInfo.color }]}>
-      <View style={styles.mobileContent}>
-        <View style={styles.loginForm}>
-          <Text style={styles.formTitle}>
-            {otpSent ? 'Enter Verification Code' : 'Welcome'}
-          </Text>
-          
-          <Text style={styles.formSubtitle}>
-            {otpSent 
-              ? `We've sent a 6-digit code to ${watch('phoneNumber')}`
-              : 'Enter your phone number to continue'
-            }
-          </Text>
-
-          {!otpSent ? (
-            <>
-              <Controller
-                control={control}
-                name="phoneNumber"
-                render={({ field: { onChange, value } }) => (
-                  <Input
-                    label="Phone Number"
-                    placeholder="0412 345 678"
-                    value={value}
-                    onChangeText={onChange}
-                    keyboardType="phone-pad"
-                    style={[styles.input, errors.phoneNumber && styles.errorInput]}
-                    onSubmitEditing={() => handleSubmit(handleSendOtp)()}
-                    returnKeyType="send"
-                  />
-                )}
-              />
-              {errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber.message}</Text>}
-
-              <Button
-                title="Continue"
-                onPress={handleSubmit(handleSendOtp)}
-                loading={loading}
-                fullWidth
-                style={styles.button}
-              />
-            </>
-          ) : (
-            <>
-              <Controller
-                control={control}
-                name="otp"
-                render={({ field: { onChange, value } }) => (
-                  <Input
-                    label="Verification Code"
-                    placeholder="123456"
-                    value={value}
-                    onChangeText={onChange}
-                    keyboardType="numeric"
-                    maxLength={6}
-                    style={[styles.input, errors.otp && styles.errorInput]}
-                    onSubmitEditing={() => handleSubmit(handleVerifyOtp)()}
-                    returnKeyType="send"
-                  />
-                )}
-              />
-              {errors.otp && <Text style={styles.errorText}>{errors.otp.message}</Text>}
-
-              <Button
-                title="Verify & Login"
-                onPress={handleSubmit(handleVerifyOtp)}
-                loading={loading}
-                fullWidth
-                style={styles.button}
-              />
-
-              <Button
-                title="Resend OTP"
-                onPress={() => {
-                  setOtpSent(false);
-                  setValue('otp', '');
-                  clearErrors();
-                }}
-                variant="outline"
-                fullWidth
-                style={styles.resendButton}
-              />
-            </>
-          )}
+    <View style={styles.mobileContainer}>
+      <ScrollView
+        contentContainerStyle={[styles.mobileContent, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.mobileHeader}>
+          <View style={styles.leftIcon}><IntroIcon size={24} color={theme.colors.primary} /></View>
+          <Text style={styles.mobileTitle}>{intro.title}</Text>
+          <Text style={styles.mobileSubtitle}>{intro.subtitle}</Text>
         </View>
-        {Platform.OS === 'web' && (
-          <View style={{ position: 'absolute', top: -1000, left: -1000 }}>
-            <div id="recaptcha-container"></div>
-          </View>
-        )}
-      </View>
+        {form}
+      </ScrollView>
+      {recaptcha}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  webContainer: {
-    flex: 1,
-    flexDirection: 'row',
+  webContainer: { flex: 1, flexDirection: 'row', backgroundColor: theme.colors.background },
+  leftSide: { flex: 1, backgroundColor: theme.colors.primary, justifyContent: 'center', padding: 48 },
+  leftContent: { maxWidth: 440, alignSelf: 'center' },
+  leftIcon: {
+    width: 52, height: 52, borderRadius: 14, backgroundColor: theme.colors.accent,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 24,
   },
-  leftSide: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: theme.spacing.xxxl,
-  },
-  leftContent: {
-    alignItems: 'center',
-    maxWidth: 400,
-  },
-  leftTitle: {
-    fontSize: theme.fontSize.xxxl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text.inverse,
-    textAlign: 'center',
-    marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.md,
-  },
-  leftSubtitle: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.text.inverse,
-    textAlign: 'center',
-    opacity: 0.9,
-    marginBottom: theme.spacing.xxxl,
-  },
-  features: {
-    gap: theme.spacing.xl,
-  },
-  feature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-  },
-  featureText: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.text.inverse,
-    fontWeight: theme.fontWeight.medium,
-  },
-  rightSide: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.xxxl,
-    ...createCrossPlatformStyle({ minHeight: '100vh' }),
-  },
+  leftTitle: { color: '#FFFFFF', fontSize: 36, lineHeight: 42, fontWeight: '800', letterSpacing: -0.8 },
+  leftSubtitle: { color: 'rgba(255,255,255,0.75)', fontSize: 17, lineHeight: 26, marginTop: 12 },
+  features: { marginTop: 36, gap: 16 },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  featureText: { color: 'rgba(255,255,255,0.9)', fontSize: 15, flexShrink: 1 },
+  rightSide: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   loginForm: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.xxl,
-    ...theme.shadows.lg,
-    alignSelf: 'center',
+    width: '100%', maxWidth: 420, backgroundColor: theme.colors.surface, borderRadius: 20, padding: 32,
+    borderWidth: 1, borderColor: theme.colors.border.light,
   },
-  formTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: '700',
-    color: theme.colors.text.primary,
-    textAlign: 'center',
-    marginBottom: theme.spacing.md,
-    fontFamily: theme.fontFamily.bold,
-    letterSpacing: -0.5,
-  },
-  formSubtitle: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: theme.spacing.xxxl,
-    fontFamily: theme.fontFamily.regular,
-    lineHeight: 26,
-  },
-  input: {
-    marginBottom: theme.spacing.md,
-  },
-  errorInput: {
-    borderColor: theme.colors.error,
-    borderWidth: 1,
-  },
-  errorText: {
-    color: theme.colors.error,
-    fontSize: theme.fontSize.sm,
-    marginTop: -theme.spacing.sm,
-    marginBottom: theme.spacing.md,
-  },
-  button: {
-    marginTop: theme.spacing.lg,
-  },
-  resendButton: {
-    marginTop: theme.spacing.md,
-  },
-  mobileContainer: {
-    flex: 1,
-    ...createCrossPlatformStyle({ minHeight: '100vh' }),
-  },
-  mobileContent: {
-    flex: 1,
-    padding: theme.spacing.xxl,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  footer: {
-    marginTop: theme.spacing.xl,
-    alignItems: 'center',
-  },
-  footerText: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.text.secondary,
-    fontFamily: theme.fontFamily.regular,
-  },
-  linkText: {
-    color: theme.colors.primary,
-    fontWeight: '600',
-    fontFamily: theme.fontFamily.medium,
-  },
-  mobileHeader: {
-    alignItems: 'center',
-    marginBottom: theme.spacing.xxxl,
-  },
-  mobileTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text.primary,
-    textAlign: 'center',
-    marginTop: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
-  },
-  mobileSubtitle: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.text.secondary,
-    textAlign: 'center',
-  },
+  loginFormPhone: { padding: 24 },
+  formTitle: { fontSize: 24, fontWeight: '800', color: theme.colors.text.primary, letterSpacing: -0.3 },
+  formSubtitle: { fontSize: 15, lineHeight: 22, color: theme.colors.text.secondary, marginTop: 6, marginBottom: 24 },
+  input: {},
+  errorInput: { borderColor: theme.colors.error },
+  errorText: { color: theme.colors.error, fontSize: 13, marginTop: -8, marginBottom: 8 },
+  button: { marginTop: 8 },
+  resendButton: { marginTop: 8 },
+  mobileContainer: { flex: 1, backgroundColor: theme.colors.primary },
+  mobileContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  mobileHeader: { marginBottom: 24 },
+  mobileTitle: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  mobileSubtitle: { color: 'rgba(255,255,255,0.75)', fontSize: 16, lineHeight: 24, marginTop: 8 },
 });

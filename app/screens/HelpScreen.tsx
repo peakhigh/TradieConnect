@@ -90,7 +90,7 @@ export default function HelpScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg },
+  content: { padding: theme.spacing.lg, width: '100%', maxWidth: 820, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   title: { fontSize: 24, fontWeight: '700', color: theme.colors.text.primary },
   card: {

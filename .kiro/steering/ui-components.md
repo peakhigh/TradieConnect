@@ -14,28 +14,40 @@ Reusable components shared across marketplace projects (TradieConnect, BuildOn, 
 | `FileUpload` | Cross-platform file upload with camera, gallery, document picker, progress, and size validation |
 | `FileList` | Displays uploaded files with remove button and file size |
 
+## Layout Kit (`/app/components/layout/`)
+
+Build every screen from these so pages share spacing, widths and breakpoints.
+Breakpoints come from `useResponsive()` (`app/hooks/useResponsive.ts`):
+phone < 640, tablet 640–1023, desktop ≥ 1024, wide ≥ 1360.
+
+| Component | Purpose |
+|-----------|---------|
+| `Page` | Scrolling, centred page column (max width 1280) with responsive gutters and pull-to-refresh |
+| `PageHeader` | Title, subtitle, eyebrow and actions. Hides the big title on phones (the top bar shows it) |
+| `Grid` | Responsive columns: `columns={{ phone, tablet, desktop, wide }}` |
+| `Card` | White surface; pressable with hover state when `onPress` is set (never put buttons inside a pressable card) |
+| `StatTile` | Metric tile: value, label, icon, tone |
+| `Badge` | Status/urgency pill; use `statusTone()` / `urgencyTone()` for colours |
+| `Section` | Section title with count and optional action |
+
+On desktop, use the extra width: two columns (main + side) or grids, not one
+stretched column. On phones, keep a single column and let rows wrap.
+
 ## Available Components (`/app/components/UI/`)
 
 | Component | Purpose |
 |-----------|---------|
-| `Button` | Primary action button |
-| `SimpleButton` | Lightweight button variant |
+| `SimpleButton` | The app button: `primary`, `secondary`, `outline`, `ghost`, `danger` variants; `leftIcon`; test ID `btn-<title>` |
 | `Input` | Text input field |
-| `Container` | Screen wrapper with safe area |
-| `DashboardHeader` | Header for dashboard screens |
+| `Container` | Legacy screen wrapper (prefer `Page`). Pass `scrollable={false}` when the screen scrolls itself |
 | `SearchBar` | Search input with icon |
-| `FilterDrawer` | Right-sliding filter panel |
-| `FilterTags` | Active filter chips |
-| `RequestCard` | Service request summary card |
+| `RequestCard` | Customer's service request card |
 | `RequestDetailsDrawer` | Full request details overlay |
 | `StatusBadge` | Colored status indicator |
-| `StatCard` | Metric display card |
-| `Toast` | Notification toast |
+| `StatCard` | Legacy metric card (prefer `StatTile`) |
 | `EmptyState` | Empty list placeholder |
 | `Skeleton` / `SkeletonLoader` | Loading placeholders |
-| `Pagination` | Page navigation |
-| `DatePicker` / `SimpleDatePicker` | Date selection |
-| `FileUpload` | File/image upload |
+| `DatePicker` | Date selection |
 | `ImageViewer` / `PhotoModal` | Image display |
 | `ThumbnailImage` | Small image preview |
 | `AudioPlayer` | Voice message playback |
@@ -43,10 +55,10 @@ Reusable components shared across marketplace projects (TradieConnect, BuildOn, 
 | `AddressForm` | Address input form |
 | `TradeSelector` | Trade type picker |
 | `HelpDrawer` | Help/info panel |
-| `MessageNotification` | Unread message indicator |
-| `StatusHelpModal` | Status explanation modal |
 | `ProjectLoader` | Full-screen loading state |
-| `ResultsHeader` | Results count + sort controls |
+
+Lists grow with a "Show more" button or infinite scroll, not numbered
+pagination (it overflows on phones).
 
 ## Explorer Components (`/app/components/explorer/`)
 
@@ -60,9 +72,9 @@ Reusable components shared across marketplace projects (TradieConnect, BuildOn, 
 ## Rules for New Components
 
 1. Place in `/app/components/UI/` if generic, `/app/components/explorer/` if explorer-specific.
-2. Use Gluestack UI primitives or Styled Components — no new UI libraries.
+2. Use React Native primitives with `StyleSheet` and the theme tokens (`app/theme/theme.ts`) — no new UI libraries.
 3. Must work on iOS, Android, and Web without platform checks.
-4. Accept a `style` or `className` prop for external customization.
+4. Accept a `style` prop for external customization.
 5. Type all props with a dedicated interface.
 6. Support both light and dark themes via theme config.
 7. Include accessibility props (`accessibilityLabel`, `accessibilityRole`).
@@ -80,7 +92,7 @@ if (data.length === 0) return <EmptyState message="No results found" />;
 
 ## Pattern: Filter Drawer
 
-Filters always slide from the right. Use the `FilterDrawer` component:
+Filters always slide from the right. Use the Explorer `FilterDrawer` (`app/components/explorer/FilterDrawer.tsx`):
 
 ```tsx
 <FilterDrawer

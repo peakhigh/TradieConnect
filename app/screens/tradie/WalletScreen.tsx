@@ -274,6 +274,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: theme.spacing.lg,
+    width: '100%', maxWidth: 960, alignSelf: 'center',
   },
   balanceCard: {
     backgroundColor: theme.colors.surface,

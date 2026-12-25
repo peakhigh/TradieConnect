@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { db, collection, query, where, onSnapshot, orderBy, limit } from '../services/firebase';
 import { useAuth } from './AuthContext';
 import { ServiceRequest } from '../types';
 import { secureLog, secureError } from '../utils/logger';
@@ -218,7 +217,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return map;
   }, [quotes]);
 
-  const value: UserContextType = {
+  const value = useMemo<UserContextType>(() => ({
     serviceRequests,
     quotes,
     chatRooms,
@@ -227,7 +226,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     quotesByRequest,
     roomsByRequest,
     loading,
-  };
+  }), [serviceRequests, quotes, chatRooms, chatRoomsLoading, unreadMessageCount, quotesByRequest, roomsByRequest, loading]);
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 };

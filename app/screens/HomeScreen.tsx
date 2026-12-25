@@ -1,979 +1,377 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Dimensions } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Wrench, Home, ShieldCheck, Wallet, MessageCircle, Star, BarChart3, RotateCcw,
+  CheckCircle2, ArrowRight, ClipboardList, Users, Hammer,
+} from 'lucide-react-native';
 import { theme } from '../theme/theme';
-import { Home, Wrench, Shield, Clock, DollarSign, MessageCircle, Star, Smartphone, Menu, X, CheckCircle, Users, TrendingUp } from 'lucide-react-native';
+import { useResponsive } from '../hooks/useResponsive';
+import { Grid } from '../components/layout';
 import { PhoneDemoNative } from '../components/UI/PhoneDemoNative';
 
-const { width } = Dimensions.get('window');
-const isSmallScreen = width < 768;
+const NAVY = theme.colors.primary;
+const AMBER = theme.colors.accent;
 
+type Section = 'how' | 'pricing';
+
+/**
+ * Public landing page. Every claim here is something the product actually
+ * does (see functions/: unlock fee, refunds, signup bonus, admin approval) —
+ * no invented user counts, ratings or testimonials.
+ */
 export default function HomeScreen() {
-  const navigation = useNavigation();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const scrollViewRef = React.useRef<ScrollView>(null);
-  const [sectionPositions, setSectionPositions] = useState({
-    howItWorks: 0,
-    pricing: 0,
-    contact: 0,
-  });
+  const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
+  const { isPhone, isDesktop, gutter } = useResponsive();
+  const scrollRef = useRef<ScrollView>(null);
+  const [offsets, setOffsets] = useState<Record<Section, number>>({ how: 0, pricing: 0 });
 
-  const handleUserTypeSelection = (userType: 'customer' | 'tradie') => {
-    navigation.navigate('Login', { userType });
+  const start = (userType: 'customer' | 'tradie') => navigation.navigate('Login', { userType });
+  const signIn = () => navigation.navigate('Login');
+  const jump = (s: Section) => scrollRef.current?.scrollTo({ y: Math.max(0, offsets[s] - 72), animated: true });
+  const track = (s: Section) => (e: LayoutChangeEvent) => {
+    const y = e.nativeEvent.layout.y;
+    setOffsets((prev) => (prev[s] === y ? prev : { ...prev, [s]: y }));
   };
 
-  const scrollToSection = (section: keyof typeof sectionPositions) => {
-    if (scrollViewRef.current && sectionPositions[section]) {
-      scrollViewRef.current.scrollTo({
-        y: sectionPositions[section] - 80,
-        animated: true,
-      });
-    }
-    setIsMenuOpen(false);
-  };
-
-  const onSectionLayout = (section: keyof typeof sectionPositions, event: any) => {
-    const { y } = event.nativeEvent.layout;
-    setSectionPositions(prev => ({ ...prev, [section]: y }));
-  };
+  const inner = [styles.inner, { paddingHorizontal: gutter }];
 
   return (
-    <ScrollView 
-      ref={scrollViewRef}
-      style={styles.container} 
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Header */}
-      <View style={[styles.header, isMenuOpen && isSmallScreen && { paddingBottom: 0 }]}>
-        <View style={styles.headerContent}>
-          <View style={styles.logo}>
-            <Wrench size={24} color={theme.colors.primary} />
-            <Text style={styles.logoText}>TradieConnect</Text>
+    <View style={styles.root}>
+      {/* Top bar */}
+      <View style={[styles.topBar, { paddingTop: insets.top }]}>
+        <View style={[inner, styles.topBarRow]}>
+          <View style={styles.brand}>
+            <View style={styles.logo}><Wrench size={18} color={NAVY} /></View>
+            <Text style={styles.brandText}>TradieConnect</Text>
           </View>
-          
-          {isSmallScreen ? (
-            <TouchableOpacity 
-              onPress={() => setIsMenuOpen(!isMenuOpen)}
-              style={styles.menuButton}
-            >
-              {isMenuOpen ? <X size={24} color="#111827" /> : <Menu size={24} color="#111827" />}
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerNav}>
-              <View style={styles.navLinks}>
-                <TouchableOpacity 
-                  style={styles.navLink}
-                  onPress={() => scrollToSection('howItWorks')}
-                >
-                  <Text style={styles.navLinkText}>How It Works</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.navLink}
-                  onPress={() => scrollToSection('pricing')}
-                >
-                  <Text style={styles.navLinkText}>Pricing</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.navLink}
-                  onPress={() => scrollToSection('contact')}
-                >
-                  <Text style={styles.navLinkText}>Contact Us</Text>
-                </TouchableOpacity>
+          <View style={styles.topActions}>
+            {!isPhone ? (
+              <>
+                <NavLink label="How it works" onPress={() => jump('how')} />
+                <NavLink label="Pricing" onPress={() => jump('pricing')} />
+              </>
+            ) : null}
+            <Pressable onPress={signIn} style={styles.signIn} accessibilityRole="button" testID="btn-sign-in">
+              <Text style={styles.signInText}>Sign in</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}>
+        {/* Hero */}
+        <View style={styles.hero}>
+          <View style={[inner, styles.heroRow, !isDesktop && styles.heroStack]}>
+            <View style={[styles.heroCopy, isDesktop && { paddingRight: 48 }]}>
+              <View style={styles.pill}>
+                <View style={styles.pillDot} />
+                <Text style={styles.pillText}>Local tradies, real quotes</Text>
               </View>
-              <View style={styles.headerButtons}>
-                <TouchableOpacity 
-                  onPress={() => handleUserTypeSelection('customer')}
-                  style={[styles.headerButton, styles.customerButton]}
+              <Text style={[styles.heroTitle, isPhone && styles.heroTitlePhone]}>
+                Get your job done by a tradie who wants it.
+              </Text>
+              <Text style={styles.heroSubtitle}>
+                Post what needs doing for free. Tradies near you send quotes, you compare them side by side,
+                chat, and pick the one that fits.
+              </Text>
+              <View style={[styles.ctaRow, isPhone && styles.ctaStack]}>
+                <Pressable
+                  onPress={() => start('customer')}
+                  style={({ hovered }: any) => [styles.ctaPrimary, hovered && styles.ctaPrimaryHover]}
+                  accessibilityRole="button"
+                  testID="btn-post-a-job"
                 >
-                  <Text style={styles.customerButtonText}>Customer Login</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  onPress={() => handleUserTypeSelection('tradie')}
-                  style={[styles.headerButton, styles.tradieButton]}
+                  <Home size={18} color={NAVY} />
+                  <Text style={styles.ctaPrimaryText}>Post a job — free</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => start('tradie')}
+                  style={({ hovered }: any) => [styles.ctaGhost, hovered && styles.ctaGhostHover]}
+                  accessibilityRole="button"
+                  testID="btn-find-work"
                 >
-                  <Text style={styles.tradieButtonText}>Tradie Login</Text>
-                </TouchableOpacity>
+                  <Hammer size={18} color="#FFFFFF" />
+                  <Text style={styles.ctaGhostText}>Find work</Text>
+                </Pressable>
+              </View>
+              <View style={styles.heroFacts}>
+                <Fact text="Free for customers" />
+                <Fact text="$10 credit for new tradies" />
+                <Fact text="Unlock fees refunded if you don't win" />
               </View>
             </View>
-          )}
-        </View>
-        
-        {/* Mobile Menu */}
-        {isMenuOpen && isSmallScreen && (
-          <View style={styles.mobileMenu}>
-            <TouchableOpacity 
-              onPress={() => scrollToSection('howItWorks')}
-              style={styles.mobileNavLink}
-            >
-              <Text style={styles.mobileNavLinkText}>How It Works</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              onPress={() => scrollToSection('pricing')}
-              style={styles.mobileNavLink}
-            >
-              <Text style={styles.mobileNavLinkText}>Pricing</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              onPress={() => scrollToSection('contact')}
-              style={styles.mobileNavLink}
-            >
-              <Text style={styles.mobileNavLinkText}>Contact Us</Text>
-            </TouchableOpacity>
-            <View style={styles.mobileDivider} />
-            <TouchableOpacity 
-              onPress={() => {
-                handleUserTypeSelection('customer');
-                setIsMenuOpen(false);
-              }}
-              style={[styles.mobileMenuItem, styles.customerButton]}
-            >
-              <Text style={styles.customerButtonText}>Customer Login</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              onPress={() => {
-                handleUserTypeSelection('tradie');
-                setIsMenuOpen(false);
-              }}
-              style={[styles.mobileMenuItem, styles.tradieButton]}
-            >
-              <Text style={styles.tradieButtonText}>Tradie Login</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-
-      {/* Hero Section */}
-      <View style={styles.hero}>
-        <View style={styles.heroContent}>
-          <Text style={styles.heroTitle}>Australia's Trusted Tradie Marketplace</Text>
-          <Text style={styles.heroSubtitle}>
-            Connect with 10,000+ verified tradies across Australia. Get your home repairs and improvements done with confidence, backed by our guarantee.
-          </Text>
-          
-          {/* Stats */}
-          <View style={styles.heroStats}>
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>10K+</Text>
-              <Text style={styles.statLabel}>Verified Tradies</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>50K+</Text>
-              <Text style={styles.statLabel}>Jobs Completed</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>4.9★</Text>
-              <Text style={styles.statLabel}>Average Rating</Text>
+            <View style={[styles.heroDemo, !isDesktop && { marginTop: 32 }]}>
+              <PhoneDemoNative />
             </View>
           </View>
-          
-          <View style={styles.heroButtons}>
-            <TouchableOpacity 
-              onPress={() => handleUserTypeSelection('customer')}
-              style={[styles.heroButton, styles.customerHeroButton]}
-            >
-              <Home size={20} color={theme.colors.primary} />
-              <Text style={styles.customerHeroButtonText}>Post Service Request - FREE</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              onPress={() => handleUserTypeSelection('tradie')}
-              style={[styles.heroButton, styles.tradieHeroButton]}
-            >
-              <Wrench size={20} color="#ffffff" />
-              <Text style={styles.tradieHeroButtonText}>Find Work - $10 Bonus</Text>
-            </TouchableOpacity>
-          </View>
+        </View>
 
-          {/* Interactive demo */}
-          <View style={styles.heroDemo}>
-            <PhoneDemoNative />
+        {/* How it works */}
+        <View style={styles.section} onLayout={track('how')}>
+          <View style={inner}>
+            <SectionTitle eyebrow="How it works" title="Three steps for each side" />
+            <Grid columns={{ phone: 1, desktop: 2 }} gap={20}>
+              <StepsCard
+                tone="customer"
+                title="If you need work done"
+                steps={[
+                  { icon: ClipboardList, title: 'Describe the job', text: 'Trades, postcode, urgency, photos or a voice note. Posting is free.' },
+                  { icon: Users, title: 'Compare quotes', text: 'See price, materials, labour and timeline from each tradie in one place.' },
+                  { icon: CheckCircle2, title: 'Pick and chat', text: 'Accept the quote you like, message the tradie and leave a review when done.' },
+                ]}
+              />
+              <StepsCard
+                tone="tradie"
+                title="If you're a tradie"
+                steps={[
+                  { icon: BarChart3, title: 'Browse jobs free', text: 'Filter by trade, postcode, budget and urgency, with competition and price insights.' },
+                  { icon: Wallet, title: 'Unlock for $0.50', text: 'See the full job and quote it. Lose the job and the fee comes back to your wallet.' },
+                  { icon: MessageCircle, title: 'Win and grow', text: 'Chat with the customer, finish the job and build your reviews.' },
+                ]}
+              />
+            </Grid>
           </View>
         </View>
-      </View>
 
-      {/* Features Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Why Choose TradieConnect?</Text>
-        <Text style={styles.sectionSubtitle}>
-          We make it easy to find quality tradies and get your jobs done right.
-        </Text>
-        
-        <View style={styles.featuresGrid}>
-          <View style={styles.featureCard}>
-            <Shield size={48} color={theme.colors.primary} />
-            <Text style={styles.featureTitle}>Verified Tradies</Text>
-            <Text style={styles.featureDescription}>
-              All tradies are licensed, insured, and background checked for your peace of mind.
-            </Text>
-          </View>
-
-          <View style={styles.featureCard}>
-            <DollarSign size={48} color="#10b981" />
-            <Text style={styles.featureTitle}>Competitive Pricing</Text>
-            <Text style={styles.featureDescription}>
-              Get multiple quotes and choose the best value for your project.
-            </Text>
-          </View>
-
-          <View style={styles.featureCard}>
-            <Clock size={48} color="#8b5cf6" />
-            <Text style={styles.featureTitle}>Quick Response</Text>
-            <Text style={styles.featureDescription}>
-              Receive quotes within hours, not days. Get your job started faster.
-            </Text>
-          </View>
-
-          <View style={styles.featureCard}>
-            <MessageCircle size={48} color="#f59e0b" />
-            <Text style={styles.featureTitle}>Direct Communication</Text>
-            <Text style={styles.featureDescription}>
-              Chat directly with tradies to discuss your project details.
-            </Text>
-          </View>
-
-          <View style={styles.featureCard}>
-            <Star size={48} color="#eab308" />
-            <Text style={styles.featureTitle}>Quality Guaranteed</Text>
-            <Text style={styles.featureDescription}>
-              Read reviews and ratings from real customers before you hire.
-            </Text>
-          </View>
-
-          <View style={styles.featureCard}>
-            <Smartphone size={48} color="#ef4444" />
-            <Text style={styles.featureTitle}>Mobile Friendly</Text>
-            <Text style={styles.featureDescription}>
-              Manage your projects on the go with our mobile-optimized platform.
-            </Text>
+        {/* What you get */}
+        <View style={[styles.section, styles.sectionAlt]}>
+          <View style={inner}>
+            <SectionTitle eyebrow="Built in" title="What the app does for you" />
+            <Grid columns={{ phone: 1, tablet: 2, desktop: 3 }} gap={16}>
+              <Feature icon={ShieldCheck} title="Reviewed tradies" text="Tradie accounts are checked by our team before they can quote." />
+              <Feature icon={MessageCircle} title="Chat in the app" text="Talk through the details and share photos with the tradie in one thread." />
+              <Feature icon={Star} title="Real reviews" text="Only customers whose job was completed can review the tradie." />
+              <Feature icon={BarChart3} title="Market insights" text="Tradies see demand and accepted job values by suburb and trade." />
+              <Feature icon={RotateCcw} title="Fair unlock fees" text="Tradies who don't win a job get their unlock fee refunded automatically." />
+              <Feature icon={Wallet} title="Simple wallet" text="Top up from $5, see every charge and refund in one list." />
+            </Grid>
           </View>
         </View>
-      </View>
 
-      {/* How It Works */}
-      <View 
-        style={styles.section}
-        onLayout={(event) => onSectionLayout('howItWorks', event)}
+        {/* Pricing */}
+        <View style={styles.section} onLayout={track('pricing')}>
+          <View style={inner}>
+            <SectionTitle eyebrow="Pricing" title="No subscriptions, no lock-in" />
+            <Grid columns={{ phone: 1, tablet: 2 }} gap={20}>
+              <PriceCard
+                title="Customers"
+                price="Free"
+                note="always"
+                items={['Post as many jobs as you like', 'Unlimited quotes', 'Chat with tradies', 'Review completed jobs']}
+                cta="Post a job"
+                onPress={() => start('customer')}
+              />
+              <PriceCard
+                highlight
+                title="Tradies"
+                price="$0.50"
+                note="per job unlocked"
+                items={['Browse every job free', '$10 credit when you sign up', 'Refund if you don\'t win the job', '5% commission only on completed jobs', 'Top up from $5']}
+                cta="Start finding work"
+                onPress={() => start('tradie')}
+              />
+            </Grid>
+          </View>
+        </View>
+
+        {/* Closing CTA */}
+        <View style={styles.closing}>
+          <View style={[inner, styles.closingInner, isPhone && styles.ctaStack]}>
+            <Text style={[styles.closingTitle, isPhone && { textAlign: 'center' }]}>Ready when you are.</Text>
+            <Pressable onPress={() => start('customer')} style={styles.ctaPrimary} accessibilityRole="button">
+              <Text style={styles.ctaPrimaryText}>Get started</Text>
+              <ArrowRight size={18} color={NAVY} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.footer, { paddingBottom: 24 + insets.bottom }]}>
+          <View style={[inner, styles.footerRow, isPhone && styles.footerStack]}>
+            <View style={styles.brand}>
+              <View style={[styles.logo, styles.logoSmall]}><Wrench size={14} color={NAVY} /></View>
+              <Text style={styles.footerBrand}>TradieConnect</Text>
+            </View>
+            <Text style={styles.footerText}>© {new Date().getFullYear()} TradieConnect · Made in Australia</Text>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function NavLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ hovered }: any) => [styles.navLink, hovered && { opacity: 0.7 }]} accessibilityRole="link">
+      <Text style={styles.navLinkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Fact({ text }: { text: string }) {
+  return (
+    <View style={styles.fact}>
+      <CheckCircle2 size={16} color={AMBER} />
+      <Text style={styles.factText}>{text}</Text>
+    </View>
+  );
+}
+
+function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <View style={styles.sectionHead}>
+      <Text style={styles.eyebrow}>{eyebrow}</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
+function StepsCard({ title, steps, tone }: {
+  title: string;
+  tone: 'customer' | 'tradie';
+  steps: { icon: React.ComponentType<any>; title: string; text: string }[];
+}) {
+  const tint = tone === 'customer' ? theme.colors.secondary : AMBER;
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{title}</Text>
+      {steps.map((s, i) => {
+        const Icon = s.icon;
+        return (
+          <View key={s.title} style={[styles.step, i > 0 && styles.stepBorder]}>
+            <View style={[styles.stepIcon, { backgroundColor: tint + '1A' }]}><Icon size={20} color={tint} /></View>
+            <View style={styles.flex}>
+              <Text style={styles.stepTitle}>{i + 1}. {s.title}</Text>
+              <Text style={styles.stepText}>{s.text}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Feature({ icon: Icon, title, text }: { icon: React.ComponentType<any>; title: string; text: string }) {
+  return (
+    <View style={[styles.card, styles.feature]}>
+      <View style={styles.featureIcon}><Icon size={22} color={NAVY} /></View>
+      <Text style={styles.featureTitle}>{title}</Text>
+      <Text style={styles.stepText}>{text}</Text>
+    </View>
+  );
+}
+
+function PriceCard({ title, price, note, items, cta, onPress, highlight }: {
+  title: string; price: string; note: string; items: string[]; cta: string; onPress: () => void; highlight?: boolean;
+}) {
+  const fg = highlight ? '#FFFFFF' : theme.colors.text.primary;
+  const sub = highlight ? 'rgba(255,255,255,0.75)' : theme.colors.text.secondary;
+  return (
+    <View style={[styles.card, styles.price, highlight && styles.priceHighlight]}>
+      <Text style={[styles.priceTitle, { color: sub }]}>{title}</Text>
+      <View style={styles.priceRow}>
+        <Text style={[styles.priceValue, { color: fg }]}>{price}</Text>
+        <Text style={[styles.priceNote, { color: sub }]}>{note}</Text>
+      </View>
+      <View style={styles.priceList}>
+        {items.map((item) => (
+          <View key={item} style={styles.fact}>
+            <CheckCircle2 size={16} color={highlight ? AMBER : theme.colors.success} />
+            <Text style={[styles.priceItem, { color: fg }]}>{item}</Text>
+          </View>
+        ))}
+      </View>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        style={({ hovered }: any) => [styles.priceCta, highlight ? styles.priceCtaLight : styles.priceCtaDark, hovered && { opacity: 0.9 }]}
       >
-        <Text style={styles.sectionTitle}>How TradieConnect Works</Text>
-        <Text style={styles.sectionSubtitle}>
-          Get your work done in 3 simple steps
-        </Text>
-        
-        <View style={styles.stepsContainer}>
-          <View style={styles.stepCard}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>1</Text>
-            </View>
-            <Text style={styles.stepTitle}>Post Service Request</Text>
-            <Text style={styles.stepDescription}>
-              Describe what needs fixing or building with photos and details. It's completely free!
-            </Text>
-          </View>
-          
-          <View style={styles.stepCard}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>2</Text>
-            </View>
-            <Text style={styles.stepTitle}>Receive Quotes</Text>
-            <Text style={styles.stepDescription}>
-              Verified tradies compete for your work with competitive quotes.
-            </Text>
-          </View>
-          
-          <View style={styles.stepCard}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>3</Text>
-            </View>
-            <Text style={styles.stepTitle}>Hire & Pay</Text>
-            <Text style={styles.stepDescription}>
-              Choose your tradie, get the work done, and pay securely through our platform.
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Pricing Section */}
-      <View 
-        style={[styles.section, styles.pricingSection]}
-        onLayout={(event) => onSectionLayout('pricing', event)}
-      >
-        <Text style={styles.sectionTitle}>Simple, Transparent Pricing</Text>
-        <Text style={styles.sectionSubtitle}>
-          No hidden fees. Pay only when you find value.
-        </Text>
-        
-        <View style={styles.pricingContainer}>
-          <View style={styles.pricingCard}>
-            <View style={styles.pricingHeader}>
-              <Home size={48} color={theme.colors.primary} />
-              <Text style={styles.pricingTitle}>For Customers</Text>
-              <Text style={styles.pricingPrice}>FREE</Text>
-              <Text style={styles.pricingSubPrice}>Always free to use</Text>
-            </View>
-            <View style={styles.pricingFeatures}>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Post unlimited requests</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Receive multiple quotes</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Direct communication</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Review and rating system</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Secure payment protection</Text>
-              </View>
-            </View>
-            <TouchableOpacity 
-              onPress={() => handleUserTypeSelection('customer')}
-              style={[styles.pricingButton, styles.customerPricingButton]}
-            >
-              <Text style={styles.customerPricingButtonText}>Get Started Free</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.pricingCard, styles.featuredPricingCard]}>
-            <View style={styles.popularBadge}>
-              <Text style={styles.popularBadgeText}>MOST POPULAR</Text>
-            </View>
-            <View style={styles.pricingHeader}>
-              <Wrench size={48} color="#10b981" />
-              <Text style={styles.pricingTitle}>For Tradies</Text>
-              <Text style={styles.pricingPrice}>$0.50</Text>
-              <Text style={styles.pricingSubPrice}>per request unlock</Text>
-            </View>
-            <View style={styles.pricingFeatures}>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Browse requests for free</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>$10 signup bonus</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Minimum $5 wallet recharge</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Build your reputation</Text>
-              </View>
-              <View style={styles.pricingFeature}>
-                <CheckCircle size={16} color="#10b981" />
-                <Text style={styles.pricingFeatureText}>Direct customer contact</Text>
-              </View>
-            </View>
-            <TouchableOpacity 
-              onPress={() => handleUserTypeSelection('tradie')}
-              style={[styles.pricingButton, styles.tradiePricingButton]}
-            >
-              <Text style={styles.tradiePricingButtonText}>Start Earning Today</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
-      {/* Testimonials */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>What Our Users Say</Text>
-        <View style={styles.testimonialsGrid}>
-          <View style={styles.testimonialCard}>
-            <View style={styles.testimonialStars}>
-              {[1,2,3,4,5].map(i => <Star key={i} size={16} color="#fbbf24" />)}
-            </View>
-            <Text style={styles.testimonialText}>
-              "Found an amazing electrician within hours. The whole process was seamless and professional."
-            </Text>
-            <Text style={styles.testimonialAuthor}>- Sarah M., Sydney</Text>
-          </View>
-          
-          <View style={styles.testimonialCard}>
-            <View style={styles.testimonialStars}>
-              {[1,2,3,4,5].map(i => <Star key={i} size={16} color="#fbbf24" />)}
-            </View>
-            <Text style={styles.testimonialText}>
-              "As a plumber, TradieConnect has doubled my business. Quality leads at an affordable price."
-            </Text>
-            <Text style={styles.testimonialAuthor}>- Mike T., Melbourne</Text>
-          </View>
-          
-          <View style={styles.testimonialCard}>
-            <View style={styles.testimonialStars}>
-              {[1,2,3,4,5].map(i => <Star key={i} size={16} color="#fbbf24" />)}
-            </View>
-            <Text style={styles.testimonialText}>
-              "Competitive quotes and excellent communication. Highly recommend for any home project."
-            </Text>
-            <Text style={styles.testimonialAuthor}>- James L., Brisbane</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Contact Section */}
-      <View 
-        style={[styles.section, styles.contactSection]}
-        onLayout={(event) => onSectionLayout('contact', event)}
-      >
-        <Text style={styles.sectionTitle}>Contact Us</Text>
-        <Text style={styles.sectionSubtitle}>
-          Have questions? We're here to help you get started.
-        </Text>
-        
-        <View style={styles.contactGrid}>
-          <View style={styles.contactCard}>
-            <MessageCircle size={48} color={theme.colors.primary} />
-            <Text style={styles.contactTitle}>Email Support</Text>
-            <Text style={styles.contactDescription}>
-              Get help with your account, technical issues, or general questions.
-            </Text>
-            <Text style={styles.contactInfo}>support@tradieconnect.com.au</Text>
-          </View>
-          
-          <View style={styles.contactCard}>
-            <Smartphone size={48} color="#10b981" />
-            <Text style={styles.contactTitle}>Phone Support</Text>
-            <Text style={styles.contactDescription}>
-              Speak directly with our team for urgent matters or complex issues.
-            </Text>
-            <Text style={styles.contactInfo}>1300 TRADIE (872 343)</Text>
-          </View>
-          
-          <View style={styles.contactCard}>
-            <Clock size={48} color="#f59e0b" />
-            <Text style={styles.contactTitle}>Business Hours</Text>
-            <Text style={styles.contactDescription}>
-              Our support team is available during these hours (AEST).
-            </Text>
-            <Text style={styles.contactInfo}>Mon-Fri: 9AM-6PM{"\n"}Sat: 9AM-1PM</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <View style={styles.footerContent}>
-          <View style={styles.footerLogo}>
-            <Wrench size={24} color="#ffffff" />
-            <Text style={styles.footerLogoText}>TradieConnect</Text>
-          </View>
-          <Text style={styles.footerDescription}>
-            Connecting customers with trusted tradies across Australia.
-          </Text>
-        </View>
-        <Text style={styles.copyright}>
-          © 2024 TradieConnect. All rights reserved.
-        </Text>
-      </View>
-    </ScrollView>
+        <Text style={[styles.priceCtaText, { color: highlight ? NAVY : '#FFFFFF' }]}>{cta}</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  header: {
-    backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'web' ? 20 : 50,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    zIndex: 1000,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    maxWidth: 1200,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  logo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoText: {
-    fontSize: isSmallScreen ? 18 : 24,
-    fontWeight: 'bold',
-    color: '#111827',
-    marginLeft: 8,
-  },
-  headerNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 32,
-  },
-  navLinks: {
-    flexDirection: 'row',
-    gap: 24,
-  },
-  navLink: {
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  navLinkText: {
-    fontSize: 16,
-    color: '#374151',
-    fontWeight: '500',
-  },
-  headerButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  menuButton: {
-    padding: 8,
-    minWidth: 40,
-    minHeight: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mobileMenu: {
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  mobileNavLink: {
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  mobileNavLinkText: {
-    fontSize: 16,
-    color: '#374151',
-    fontWeight: '500',
-  },
-  mobileDivider: {
-    height: 1,
-    backgroundColor: '#e5e7eb',
-    marginVertical: 8,
-  },
-  mobileMenuItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  headerButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  customerButton: {
-    backgroundColor: theme.colors.primary,
-  },
-  customerButtonText: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
-  tradieButton: {
-    backgroundColor: '#10b981',
-  },
-  tradieButtonText: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
-  hero: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: isSmallScreen ? 60 : 100,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-  },
-  heroContent: {
-    maxWidth: 1200,
-    alignItems: 'center',
-  },
-  heroTitle: {
-    fontSize: isSmallScreen ? 28 : 48,
-    fontWeight: 'bold',
-    color: '#ffffff',
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: isSmallScreen ? 36 : 56,
-  },
-  heroSubtitle: {
-    fontSize: isSmallScreen ? 16 : 20,
-    color: '#ffffff',
-    textAlign: 'center',
-    opacity: 0.9,
-    marginBottom: 40,
-    maxWidth: 700,
-    lineHeight: isSmallScreen ? 24 : 30,
-  },
-  heroStats: {
-    flexDirection: isSmallScreen ? 'column' : 'row',
-    gap: isSmallScreen ? 16 : 40,
-    marginBottom: 40,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: isSmallScreen ? 24 : 32,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  statLabel: {
-    fontSize: 14,
-    color: '#ffffff',
-    opacity: 0.8,
-    marginTop: 4,
-  },
-  heroButtons: {
-    flexDirection: isSmallScreen ? 'column' : 'row',
-    gap: 16,
-    width: '100%',
-    maxWidth: 500,
-  },
-  heroDemo: {
-    width: '100%',
-    alignItems: 'center',
-    marginTop: 48,
-  },
-  heroButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    borderRadius: 12,
-    gap: 8,
-    flex: isSmallScreen ? 0 : 1,
-    minHeight: 56,
-  },
-  customerHeroButton: {
-    backgroundColor: '#ffffff',
-  },
-  customerHeroButtonText: {
-    color: theme.colors.primary,
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  tradieHeroButton: {
-    backgroundColor: '#10b981',
-  },
-  tradieHeroButtonText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  section: {
-    paddingVertical: isSmallScreen ? 60 : 80,
-    paddingHorizontal: 20,
-    maxWidth: 1200,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  sectionTitle: {
-    fontSize: isSmallScreen ? 24 : 36,
-    fontWeight: 'bold',
-    color: '#111827',
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: isSmallScreen ? 32 : 44,
-  },
-  sectionSubtitle: {
-    fontSize: isSmallScreen ? 16 : 18,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginBottom: isSmallScreen ? 40 : 64,
-    maxWidth: 600,
-    alignSelf: 'center',
-    lineHeight: 26,
-  },
-  featuresGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 24,
-  },
-  stepsContainer: {
-    flexDirection: 'column',
-    gap: isSmallScreen ? 40 : 32,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepCard: {
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: isSmallScreen ? '100%' : 350,
-    paddingHorizontal: isSmallScreen ? 20 : 0,
-  },
-  stepNumber: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  stepNumberText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  stepTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  stepDescription: {
-    fontSize: 16,
-    color: '#6b7280',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  featureCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 32,
-    alignItems: 'center',
-    width: isSmallScreen ? '100%' : 320,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  featureTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  featureDescription: {
-    fontSize: 16,
-    color: '#6b7280',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  pricingSection: {
-    backgroundColor: '#f9fafb',
-  },
-  pricingContainer: {
-    flexDirection: isSmallScreen ? 'column' : 'row',
-    justifyContent: 'center',
-    gap: 32,
-    alignItems: isSmallScreen ? 'center' : 'stretch',
-  },
-  pricingCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 32,
-    width: isSmallScreen ? '100%' : 380,
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 8,
-    position: 'relative',
-  },
-  pricingHeader: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  popularBadge: {
-    position: 'absolute',
-    top: -12,
-    left: '50%',
-    transform: [{ translateX: -60 }],
-    backgroundColor: '#10b981',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  popularBadgeText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  featuredPricingCard: {
-    borderWidth: 2,
-    borderColor: '#10b981',
-  },
-  pricingTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  pricingPrice: {
-    fontSize: 48,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-    marginBottom: 4,
-  },
-  pricingSubPrice: {
-    fontSize: 16,
-    color: '#6b7280',
-    marginBottom: 24,
-  },
-  pricingFeatures: {
-    alignSelf: 'stretch',
-    marginBottom: 32,
-    gap: 12,
-  },
-  pricingFeature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  pricingFeatureText: {
-    fontSize: 16,
-    color: '#374151',
-    flex: 1,
-  },
-  pricingButton: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    minHeight: 56,
-    justifyContent: 'center',
-  },
-  customerPricingButton: {
-    backgroundColor: theme.colors.primary,
-  },
-  customerPricingButtonText: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
-  tradiePricingButton: {
-    backgroundColor: '#10b981',
-  },
-  tradiePricingButtonText: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
-  footer: {
-    backgroundColor: '#111827',
-    paddingVertical: 48,
-    paddingHorizontal: 20,
-  },
-  testimonialsGrid: {
-    flexDirection: 'column',
-    gap: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  testimonialCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 24,
-    width: '100%',
-    maxWidth: isSmallScreen ? '100%' : 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  testimonialStars: {
-    flexDirection: 'row',
-    gap: 4,
-    marginBottom: 16,
-  },
-  testimonialText: {
-    fontSize: 16,
-    color: '#374151',
-    lineHeight: 24,
-    marginBottom: 16,
-    fontStyle: 'italic',
-  },
-  testimonialAuthor: {
-    fontSize: 14,
-    color: '#6b7280',
-    fontWeight: '600',
-  },
-  footerContent: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  footerLogo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  footerLogoText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#ffffff',
-    marginLeft: 8,
-  },
-  footerDescription: {
-    fontSize: 16,
-    color: '#9ca3af',
-    textAlign: 'center',
-  },
-  copyright: {
-    fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'center',
-  },
-  contactSection: {
-    backgroundColor: '#f9fafb',
-  },
-  contactGrid: {
-    flexDirection: 'column',
-    gap: 24,
-    alignItems: 'center',
-  },
-  contactCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 32,
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: isSmallScreen ? '100%' : 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  contactTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  contactDescription: {
-    fontSize: 16,
-    color: '#6b7280',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 16,
-  },
-  contactInfo: {
-    fontSize: 16,
-    color: theme.colors.primary,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
+  root: { flex: 1, backgroundColor: theme.colors.background },
+  flex: { flex: 1 },
+  inner: { width: '100%', maxWidth: 1200, alignSelf: 'center' },
+
+  topBar: { backgroundColor: NAVY, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
+  topBarRow: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: AMBER, alignItems: 'center', justifyContent: 'center' },
+  logoSmall: { width: 26, height: 26, borderRadius: 8 },
+  brandText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  navLink: { paddingHorizontal: 12, paddingVertical: 8 },
+  navLinkText: { color: 'rgba(255,255,255,0.85)', fontSize: 15, fontWeight: '600' },
+  signIn: { paddingHorizontal: 16, height: 38, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', justifyContent: 'center' },
+  signInText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+
+  hero: { backgroundColor: NAVY, paddingTop: 40, paddingBottom: 64 },
+  heroRow: { flexDirection: 'row', alignItems: 'center' },
+  heroStack: { flexDirection: 'column', alignItems: 'stretch' },
+  heroCopy: { flex: 1 },
+  heroDemo: { flex: 1, alignItems: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', marginBottom: 20 },
+  pillDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: AMBER },
+  pillText: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600' },
+  heroTitle: { color: '#FFFFFF', fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1.2 },
+  heroTitlePhone: { fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+  heroSubtitle: { marginTop: 18, color: 'rgba(255,255,255,0.78)', fontSize: 18, lineHeight: 28, maxWidth: 560 },
+  ctaRow: { flexDirection: 'row', gap: 12, marginTop: 32, flexWrap: 'wrap' },
+  ctaStack: { flexDirection: 'column', alignItems: 'stretch' },
+  ctaPrimary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: 12, backgroundColor: AMBER },
+  ctaPrimaryHover: { backgroundColor: '#FBBF24' },
+  ctaPrimaryText: { color: NAVY, fontSize: 16, fontWeight: '800' },
+  ctaGhost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  ctaGhostHover: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  ctaGhostText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  heroFacts: { marginTop: 28, gap: 10 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  factText: { color: 'rgba(255,255,255,0.85)', fontSize: 15 },
+
+  section: { paddingVertical: 64 },
+  sectionAlt: { backgroundColor: theme.colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.colors.border.light },
+  sectionHead: { marginBottom: 28 },
+  eyebrow: { color: theme.colors.secondary, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
+  sectionTitle: { color: theme.colors.text.primary, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.6 },
+
+  card: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border.light, padding: 24 },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text.primary, marginBottom: 8 },
+  step: { flexDirection: 'row', gap: 16, paddingVertical: 16 },
+  stepBorder: { borderTopWidth: 1, borderTopColor: theme.colors.border.light },
+  stepIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text.primary, marginBottom: 4 },
+  stepText: { fontSize: 15, lineHeight: 22, color: theme.colors.text.secondary },
+
+  feature: { backgroundColor: theme.colors.background, height: '100%' },
+  featureIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  featureTitle: { fontSize: 17, fontWeight: '700', color: theme.colors.text.primary, marginBottom: 6 },
+
+  price: { padding: 28 },
+  priceHighlight: { backgroundColor: NAVY, borderColor: NAVY },
+  priceTitle: { fontSize: 14, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 10 },
+  priceValue: { fontSize: 44, fontWeight: '800', letterSpacing: -1 },
+  priceNote: { fontSize: 15 },
+  priceList: { marginTop: 20, marginBottom: 24, gap: 12 },
+  priceItem: { fontSize: 15, flexShrink: 1 },
+  priceCta: { height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 'auto' },
+  priceCtaLight: { backgroundColor: AMBER },
+  priceCtaDark: { backgroundColor: NAVY },
+  priceCtaText: { fontSize: 16, fontWeight: '800' },
+
+  closing: { backgroundColor: theme.colors.primaryLight, paddingVertical: 48 },
+  closingInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  closingTitle: { fontSize: 28, fontWeight: '800', color: NAVY, letterSpacing: -0.4 },
+
+  footer: { backgroundColor: NAVY, paddingTop: 24 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footerStack: { flexDirection: 'column', gap: 12 },
+  footerBrand: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  footerText: { color: 'rgba(255,255,255,0.6)', fontSize: 13 },
 });

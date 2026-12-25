@@ -1,24 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { buildSearchKeywords } from '../../utils/search';
 import { useForm, Controller } from 'react-hook-form';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Modal, Pressable } from 'react-native';
 import { SimpleButton as Button } from '../../components/UI/SimpleButton';
 import { Input } from '../../components/UI/Input';
 import { Container } from '../../components/UI/Container';
 import { useAuth } from '../../context/AuthContext';
+import { PageHeader } from '../../components/layout';
 import { theme } from '../../theme/theme';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../../services/firebase';
+import { db, storage, addDoc, collection, doc, getDoc, updateDoc, serverTimestamp, ref, uploadBytes, getDownloadURL } from '../../services/firebase';
 import { ServiceRequest } from '../../types';
 import { Clock, MapPin, FileText, X, Image as ImageIcon, Mic, ArrowLeft, AlertTriangle } from 'lucide-react-native';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
-import { Audio } from 'expo-av';
+import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { ProjectLoader } from '../../components/UI/ProjectLoader';
 import { FileUpload, FileList, UploadedFile, FileUploadHandle, StagedFile } from '../../commonComponents/FileUpload';
 import { TradeSelector } from '../../components/UI/TradeSelector';
 import { AudioPlayer } from '../../components/UI/AudioPlayer';
 import { secureLog, secureError } from '../../utils/logger';
-import { featureFlags } from '../../utils/featureFlags';
 
 // --- Constants ---
 
@@ -29,7 +28,7 @@ const URGENCY_LEVELS = [
   { label: 'Low', value: 'low', color: '#16a34a' },
   { label: 'Medium', value: 'medium', color: '#ca8a04' },
   { label: 'High', value: 'high', color: '#dc2626' }
-];
+] as const;
 
 export default function PostRequestScreen() {
   const { user, showSuccessMessage } = useAuth();
@@ -73,7 +72,7 @@ export default function PostRequestScreen() {
   // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
-  const [recording, setRecording] = useState<any>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const formData = watch();
 
@@ -123,9 +122,6 @@ export default function PostRequestScreen() {
 
   const loadRequestData = async (requestId: string) => {
     try {
-      const { doc, getDoc } = await import('firebase/firestore');
-      const { db } = await import('../../services/firebase');
-      
       const requestDoc = await getDoc(doc(db, 'serviceRequests', requestId));
       if (requestDoc.exists()) {
         const data = requestDoc.data();
@@ -200,16 +196,18 @@ export default function PostRequestScreen() {
 
   const startRecording = async () => {
     try {
-      await Audio.requestPermissionsAsync();
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        showError('Recording Error', 'Microphone permission is required to record a voice message.');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
       });
-      
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-      setRecording(recording);
+
+      await recorder.prepareToRecordAsync();
+      recorder.record();
       setIsRecording(true);
     } catch (err) {
       console.error('Failed to start recording', err);
@@ -219,9 +217,9 @@ export default function PostRequestScreen() {
 
   const stopRecording = async () => {
     setIsRecording(false);
-    setRecording(undefined);
-    await recording.stopAndUnloadAsync();
-    const uri = recording.getURI();
+    await recorder.stop();
+    await setAudioModeAsync({ allowsRecording: false });
+    const uri = recorder.uri;
     setVoiceMessage(uri);
     
     if (errors.description) {
@@ -294,9 +292,8 @@ export default function PostRequestScreen() {
       // 3. Upload voice message if exists
       let uploadedVoiceMessage: string | null = null;
       if (voiceMessage) {
-        if (featureFlags.useMocks) {
-          uploadedVoiceMessage = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-        } else if (voiceMessage.startsWith('https://firebasestorage.googleapis.com')) {
+        if (/^https?:\/\//.test(voiceMessage)) {
+          // Already uploaded (editing a request): keep the stored URL.
           uploadedVoiceMessage = voiceMessage;
         } else {
           try {
@@ -326,12 +323,8 @@ export default function PostRequestScreen() {
         photos,
         documents,
         voiceMessage: uploadedVoiceMessage,
-        searchKeywords: [
-          ...selectedTrades.map(trade => trade.toLowerCase()),
-          ...descriptionStr.toLowerCase().split(/\s+/).filter(word => word.length > 2),
-          formData.postcode.trim()
-        ].filter((word, index, arr) => arr.indexOf(word) === index),
-        notesWords: descriptionStr.toLowerCase().split(/\s+/).filter(word => word.length > 2),
+        tradesLower: selectedTrades.map((t) => t.toLowerCase()),
+        searchKeywords: buildSearchKeywords(selectedTrades, descriptionStr, formData.postcode),
         descriptionLower: descriptionStr.toLowerCase()
       };
 
@@ -340,7 +333,6 @@ export default function PostRequestScreen() {
         // Only the job details change on edit; status and ownership are left
         // alone (the rules reject them, and a tradie may have quoted meanwhile).
         const { customerId, status, ...details } = serviceRequest;
-        const { doc, updateDoc } = await import('firebase/firestore');
         await updateDoc(doc(db, 'serviceRequests', editRequestId), {
           ...details,
           updatedAt: serverTimestamp()
@@ -376,23 +368,20 @@ export default function PostRequestScreen() {
   // --- Render ---
 
   return (
-    <Container style={styles.container}>
+    <Container scrollable={false} style={styles.container}>
       <ScrollView 
         key={scrollKey}
         ref={scrollViewRef}
         style={styles.scrollView}
         contentContainerStyle={styles.content}
       >
-        <View style={styles.header}>
-          <TouchableOpacity 
-            style={styles.backButton}
-            onPress={() => navigation.navigate('Dashboard')}
-          >
-            <ArrowLeft size={20} color={theme.colors.text.secondary} />
-            <Text style={styles.backButtonText}>Back to Dashboard</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>{isEditMode ? 'Edit Service Request' : 'Post Service Request'}</Text>
-        </View>
+        <PageHeader
+          title={isEditMode ? 'Edit your job' : 'Post a job'}
+          subtitle={isEditMode
+            ? 'You can edit a job until the first tradie quotes on it.'
+            : 'Free to post. Tradies near you will send quotes.'}
+        />
+        <View style={styles.formCard}>
 
         {/* Trade Type Multi-Select */}
         <View style={styles.section}>
@@ -450,7 +439,7 @@ export default function PostRequestScreen() {
               style={[styles.micButton, isRecording && styles.recordingButton]}
               onPress={isRecording ? stopRecording : startRecording}
             >
-              <Mic size={20} color={isRecording ? "#ffffff" : "#3b82f6"} />
+              <Mic size={20} color={isRecording ? "#ffffff" : theme.colors.primary} />
             </TouchableOpacity>
           </View>
           {voiceMessage && (
@@ -564,6 +553,7 @@ export default function PostRequestScreen() {
           size="large"
           style={styles.submitButton}
         />
+        </View>
       </ScrollView>
       
       {loading && <ProjectLoader message="Uploading files and submitting request..." />}
@@ -603,6 +593,17 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
+    paddingBottom: 48,
+    width: '100%',
+    maxWidth: 880,
+    alignSelf: 'center',
+  },
+  formCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.colors.border.light,
+    padding: 24,
   },
   header: {
     marginBottom: 20,
@@ -655,8 +656,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   selectedUrgencyButton: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   urgencyText: {
     fontSize: 14,
@@ -770,7 +771,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
-    backgroundColor: '#3b82f6',
+    backgroundColor: theme.colors.primary,
   },
   modalDismissBtnText: {
     fontSize: 15,

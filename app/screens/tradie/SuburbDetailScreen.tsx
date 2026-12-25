@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4 },
   title: { fontSize: Platform.OS === 'web' ? 22 : 20, fontWeight: '700', color: theme.colors.text.primary },
   subtitle: { fontSize: 13, color: theme.colors.text.secondary },
-  scroll: { padding: 16 },
+  scroll: { padding: 16, width: '100%', maxWidth: 960, alignSelf: 'center' },
   statsRow: { flexDirection: 'row', marginHorizontal: -4, marginBottom: 12 },
   section: { marginTop: 8, marginBottom: 12 },
   sectionTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.text.primary, marginBottom: 12 },

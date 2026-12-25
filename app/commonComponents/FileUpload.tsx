@@ -16,7 +16,6 @@
  * - Upload progress feedback
  * - Multiple file support
  * - Render-prop pattern for custom UI
- * - Mock mode support via featureFlags
  *
  * Works on iOS, Android, and Web.
  */
@@ -34,7 +33,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, FileText, Upload, X } from 'lucide-react-native';
 import { ref, uploadBytesResumable, getDownloadURL, storage } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
-import { featureFlags } from '../utils/featureFlags';
 import { theme } from '../theme/theme';
 
 // --- Types ---
@@ -160,21 +158,7 @@ export const FileUpload = forwardRef<FileUploadHandle, FileUploadProps>(({
       throw new Error('You must be logged in to upload files');
     }
 
-    // Mock mode
-    if (featureFlags.useMocks) {
-      const isImage = mimeType.startsWith('image/');
-      return {
-        downloadURL: isImage
-          ? 'https://via.placeholder.com/400x300?text=Mock+Photo'
-          : 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-        name: fileName,
-        type: mimeType,
-        size: fileSize || 100,
-        uploadedAt: new Date().toISOString(),
-      };
-    }
-
-    // Real upload
+    // Uploads always go to Firebase Storage (the Storage emulator locally).
     const path = `${uploadPath}/${user.id}/${Date.now()}_${fileName}`;
     const storageRef = ref(storage, path);
 

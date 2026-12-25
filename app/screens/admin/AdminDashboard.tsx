@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
-import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import { db, collection, getDocs, query, where, orderBy, limit } from '../../services/firebase';
 import { runCloudFunction } from '../../services/cloudFunctions';
 import { useAuth } from '../../context/AuthContext';
 import { theme } from '../../theme/theme';
@@ -241,7 +240,7 @@ function StatBox({ label, value, color }: { label: string; value: number; color:
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg, maxWidth: 900, width: '100%', alignSelf: 'center' },
+  content: { padding: theme.spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
   title: { fontSize: Platform.OS === 'web' ? 26 : 22, fontWeight: '700', color: theme.colors.text.primary },
   subtitle: { fontSize: 14, color: theme.colors.text.secondary, marginTop: 2 },

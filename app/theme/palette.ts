@@ -11,7 +11,9 @@ export const palette = {
   // --- Brand / Accent ---
   primary: '#0A2E5A',         // Dark navy blue
   primaryDark: '#081F3E',     // Darker navy (hover/pressed)
-  primaryLight: '#E0F2FE',    // Light blue (backgrounds, badges)
+  primaryLight: '#E6EEF8',    // Light navy tint (backgrounds, badges)
+  accent: '#F59E0B',          // Amber accent (highlights, CTAs on dark)
+  accentLight: '#FEF3C7',
 
   secondary: '#0E7490',       // Teal (secondary actions, links)
   secondaryDark: '#155E75',
@@ -26,7 +28,7 @@ export const palette = {
   errorLight: '#FEE2E2',
 
   // --- Surfaces ---
-  background: '#F8FAFC',      // Light content area
+  background: '#F4F6FA',      // Light content area
   surface: '#FFFFFF',         // Cards, panels
   surfaceSecondary: '#F1F5F9', // Secondary surface (inputs, sections)
   surfaceTertiary: '#E2E8F0', // Tertiary (hover states, card backgrounds)
@@ -37,12 +39,12 @@ export const palette = {
   sidebarBorder: '#1E4377',  // Borders in dark UI
   sidebarText: 'rgba(255, 255, 255, 0.75)', // Muted white text
   sidebarTextActive: '#FFFFFF',
-  sidebarAccent: '#E0F2FE',  // Active item highlight background
+  sidebarAccent: 'rgba(255, 255, 255, 0.12)', // Active item highlight background
 
   // --- Text ---
-  textPrimary: '#1F2937',
-  textSecondary: '#4B5563',
-  textTertiary: '#9CA3AF',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textTertiary: '#94A3B8',
   textInverse: '#FFFFFF',
   textDisabled: '#D1D5DB',
 

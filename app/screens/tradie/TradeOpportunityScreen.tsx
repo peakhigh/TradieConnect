@@ -117,7 +117,10 @@ const styles = StyleSheet.create({
   sortChipActive: { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
   sortChipText: { fontSize: 12, fontWeight: '600', color: theme.colors.text.secondary },
   sortChipTextActive: { color: theme.colors.primary },
-  list: { paddingHorizontal: 16, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingTop: 8, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 60 },
+  errorText: { color: theme.colors.error, fontSize: 13, paddingHorizontal: 16, paddingVertical: 12 },
+  empty: { color: theme.colors.text.tertiary, fontSize: 14, textAlign: 'center', paddingVertical: 40 },
   card: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: theme.colors.surface, borderRadius: 10, padding: 12, marginBottom: 8,

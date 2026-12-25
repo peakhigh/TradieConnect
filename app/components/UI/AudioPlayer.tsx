@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Play, Pause, Volume2 } from 'lucide-react-native';
-import { Audio } from 'expo-av';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 
 interface AudioPlayerProps {
   audioUrl: string;
@@ -14,81 +14,37 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   compact = false,
   style
 }) => {
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [position, setPosition] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  // The source is loaded on first tap so lists of messages don't fetch every clip up front.
+  // The player itself is released automatically when the component unmounts.
+  const player = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(player);
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  const isPlaying = status.playing;
+  const isLoading = hasLoaded && !status.isLoaded;
+  const position = (status.currentTime || 0) * 1000;
+  const duration = (status.duration || 0) * 1000;
 
   useEffect(() => {
-    return () => {
-      if (sound) {
-        sound.unloadAsync();
-      }
-    };
-  }, [sound]);
-
-  const loadAudio = async () => {
-    try {
-      setIsLoading(true);
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri: audioUrl },
-        { shouldPlay: false }
-      );
-      
-      setSound(newSound);
-      
-      // Set up position updates first
-      newSound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded) {
-          setPosition(status.positionMillis || 0);
-          setIsPlaying(status.isPlaying || false);
-          
-          // Set duration when available
-          if (status.durationMillis && duration === 0) {
-            setDuration(status.durationMillis);
-          }
-          
-          if (status.didJustFinish) {
-            setIsPlaying(false);
-            setPosition(0);
-          }
-        }
-      });
-      
-      // Wait a bit for the audio to be fully loaded
-      await new Promise(resolve => setTimeout(resolve, 200));
-      
-      // Get duration after loading
-      const status = await newSound.getStatusAsync();
-      if (status.isLoaded && status.durationMillis) {
-        setDuration(status.durationMillis);
-      }
-      
-      setIsLoading(false);
-      return newSound;
-      
-    } catch (error) {
-      console.error('Error loading audio:', error);
-      setIsLoading(false);
-      return null;
+    if (status.didJustFinish) {
+      player.pause();
+      player.seekTo(0).catch((error) => console.error('Error rewinding audio:', error));
     }
-  };
+  }, [status.didJustFinish, player]);
 
   const togglePlayback = async () => {
     try {
-      if (!sound) {
-        const newSound = await loadAudio();
-        if (newSound) {
-          await newSound.playAsync();
-        }
+      if (!hasLoaded) {
+        player.replace({ uri: audioUrl });
+        setHasLoaded(true);
+        player.play();
         return;
       }
 
       if (isPlaying) {
-        await sound.pauseAsync();
+        player.pause();
       } else {
-        await sound.playAsync();
+        player.play();
       }
     } catch (error) {
       console.error('Error toggling playback:', error);
@@ -97,10 +53,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
   const stopPlayback = async () => {
     try {
-      if (sound) {
-        await sound.stopAsync();
-        setPosition(0);
-      }
+      player.pause();
+      await player.seekTo(0);
     } catch (error) {
       console.error('Error stopping playback:', error);
     }

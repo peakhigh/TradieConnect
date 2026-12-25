@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Animated, Dimensions, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, useWindowDimensions } from 'react-native';
 import { X, Tag } from 'lucide-react-native';
 import DataFilters from './DataFilters';
 import IntelligenceFilters from './IntelligenceFilters';
@@ -17,10 +17,10 @@ interface FilterDrawerProps {
   onApply: () => void;
 }
 
-const { width } = Dimensions.get('window');
-
 export default function FilterDrawer({ visible, onClose, filters, onFiltersChange, totalResults = 0, onApply }: FilterDrawerProps) {
   const [activeTab, setActiveTab] = React.useState<'data' | 'intelligence'>('data');
+  const { width } = useWindowDimensions();
+  const drawerWidth = Math.min(width * 0.9, 440);
 
   const getActiveFilterTags = () => {
     const tags = [];
@@ -30,7 +30,7 @@ export default function FilterDrawer({ visible, onClose, filters, onFiltersChang
       tags.push(...filters.data.trades.map(trade => trade.charAt(0).toUpperCase() + trade.slice(1)));
     }
     if (filters.data.location.postcode) {
-      tags.push(`${filters.data.location.postcode} (${filters.data.location.radius}km)`);
+      tags.push(`Postcode ${filters.data.location.postcode}`);
     }
     if (filters.data.budget.min > 0 || filters.data.budget.max < 5000) {
       tags.push(`$${filters.data.budget.min}-$${filters.data.budget.max}`);
@@ -70,7 +70,7 @@ export default function FilterDrawer({ visible, onClose, filters, onFiltersChang
     >
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} onPress={onClose} />
-        <View style={styles.drawer}>
+        <View style={[styles.drawer, { width: drawerWidth }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -230,7 +230,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   drawer: {
-    width: width * 0.85,
     height: '100%',
     backgroundColor: '#ffffff',
     shadowColor: '#000',

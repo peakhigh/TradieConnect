@@ -200,6 +200,7 @@ async function seed() {
     { uid: config.customer.userId, phoneNumber: config.customer.phoneNumber, displayName: `${config.customer.firstName} ${config.customer.lastName}` },
     { uid: config.tradie.userId, phoneNumber: config.tradie.phoneNumber, displayName: `${config.tradie.firstName} ${config.tradie.lastName}` },
     { uid: 'admin_test_001', phoneNumber: '0400000000', displayName: 'Ava Admin' },
+    { uid: config.lightCustomer.userId, phoneNumber: config.lightCustomer.phoneNumber, displayName: `${config.lightCustomer.firstName} ${config.lightCustomer.lastName}` },
     ...[1, 2].map((p) => ({ uid: `tradie_pending_${p}`, phoneNumber: `040000111${p}`, displayName: `${['Jordan', 'Riley'][p - 1]} Newbie` })),
     ...extraTradies.map((et, t) => ({ uid: et.id, phoneNumber: `04060000${t}${t}`, displayName: `${et.firstName} ${et.lastName}` })),
   ]);
@@ -330,7 +331,7 @@ async function seed() {
       createdAt: Timestamp.fromDate(randomDate(14)),
     };
 
-    await addDoc(collection(db, 'quotes'), quoteData);
+    const createdQuote = await addDoc(collection(db, 'quotes'), quoteData);
     quotesCreated++;
 
     // Keep the parent request status consistent with its quotes so the
@@ -338,7 +339,7 @@ async function seed() {
     if (status === 'accepted') {
       await setDoc(doc(db, 'serviceRequests', request.id), {
         status: 'assigned',
-        acceptedQuoteId: 'seed',
+        acceptedQuoteId: createdQuote.id,
         acceptedTradieId: config.tradie.userId,
         updatedAt: Timestamp.now(),
       }, { merge: true });
@@ -346,7 +347,7 @@ async function seed() {
       await setDoc(doc(db, 'serviceRequests', request.id, 'private', 'contact'), {
         customerId: config.customer.userId,
         tradieId: config.tradie.userId,
-        quoteId: 'seed',
+        quoteId: createdQuote.id,
         customerAddress: '12 Test St, Bondi NSW',
         customerPhone: config.customer.phoneNumber,
         mock: true,
@@ -403,7 +404,6 @@ async function seed() {
       budgetMin: 0,
       budgetMax: totalPrice + randomNum(0, 300),
       searchKeywords: [trade.toLowerCase(), postcode],
-      acceptedQuoteId: 'seed',
       customerAddress: '12 Test St, Bondi NSW',
       customerPhone: config.customer.phoneNumber,
       finalPrice: totalPrice,
@@ -459,7 +459,7 @@ async function seed() {
     });
 
     // The review shown on the tradie's profile.
-    await addDoc(collection(db, 'reviews'), {
+    const reviewRef = await addDoc(collection(db, 'reviews'), {
       tradieId: config.tradie.userId,
       customerId: config.customer.userId,
       customerName: `${config.customer.firstName} ${config.customer.lastName}`,
@@ -472,6 +472,8 @@ async function seed() {
       mock: true,
       createdAt: Timestamp.fromDate(completedAt),
     });
+    // Link the job to its real quote and review, as completeServiceRequest does.
+    await setDoc(reqRef, { acceptedQuoteId: quoteRef.id, reviewId: reviewRef.id }, { merge: true });
 
     // Earnings ledger, as completeServiceRequest records it.
     const commission = Math.round(totalPrice * 0.05 * 100) / 100;
@@ -736,6 +738,9 @@ async function seed() {
   }
   console.log(`  ✅ ${notifications.length} notifications created`);
 
+  // 6b. A second customer with one job per stage, for the dashboard's light view.
+  await seedLightCustomer(tradiePool);
+
   // 7. Compute reporting rollups from the seeded requests + quotes.
   console.log('\n📊 Building reporting rollups...');
   await buildReportingRollups(requests);
@@ -750,6 +755,79 @@ async function seed() {
   console.log(`   Chat Rooms: 10 (with text/quote/system/image/document messages)`);
   console.log(`   Notifications: ${notifications.length}`);
   process.exit(0);
+}
+
+// --- Light customer: waiting (stale), quotes to choose, in progress, done ---
+async function seedLightCustomer(tradiePool) {
+  console.log('\n🙋 Creating light customer (one job per stage)...');
+  const c = config.lightCustomer;
+  const customerName = `${c.firstName} ${c.lastName}`;
+  const daysAgo = (d) => Timestamp.fromDate(new Date(Date.now() - d * 86400000));
+  await setDoc(doc(db, 'users', c.userId), {
+    id: c.userId, phoneNumber: c.phoneNumber, userType: 'customer',
+    firstName: c.firstName, lastName: c.lastName, email: c.email, postcode: c.postcode,
+    status: 'active', onboardingCompleted: true, mock: true,
+    createdAt: Timestamp.fromDate(new Date('2025-06-01')), updatedAt: Timestamp.now(),
+  });
+  const [mike, dave, sam, tom] = tradiePool;
+  const makeRequest = (trade, description, status, ageDays, extra = {}) => addDoc(collection(db, 'serviceRequests'), {
+    customerId: c.userId, trades: [trade], tradesLower: [trade.toLowerCase()],
+    description, descriptionLower: description.toLowerCase(), postcode: c.postcode,
+    urgency: 'medium', status, photos: [], documents: [], voiceMessage: null,
+    searchKeywords: [trade.toLowerCase(), c.postcode, ...description.toLowerCase().split(/\W+/).filter((w) => w.length > 2).slice(0, 8)],
+    mock: true, createdAt: daysAgo(ageDays), updatedAt: daysAgo(ageDays), ...extra,
+  });
+  const makeQuote = (requestRef, trade, tradie, price, status, ageDays, timelineDays) => addDoc(collection(db, 'quotes'), {
+    tradieId: tradie.id, customerId: c.userId, serviceRequestId: requestRef.id, trades: [trade],
+    postcode: c.postcode, suburb: '', status, unlockAmount: 0.5, unlockedAt: daysAgo(ageDays + 1),
+    totalPrice: price, materialsCost: Math.round(price * 0.35), laborCost: price - Math.round(price * 0.35),
+    timelineDays, estimatedStartDate: daysAgo(-5), estimatedCompletionDate: null,
+    notes: 'Happy to take a look first', quotedAt: daysAgo(ageDays),
+    acceptedAt: status === 'accepted' ? daysAgo(ageDays - 1) : null,
+    tradieName: tradie.name, tradieRating: tradie.rating, mock: true, createdAt: daysAgo(ageDays),
+  });
+
+  // Waiting for quotes for 5 days (triggers the "no quotes yet" nudge).
+  await makeRequest('Painting', 'Repaint the front fence and gate, about 12 metres', 'new', 5);
+
+  // Three quotes to choose from.
+  const quoted = await makeRequest('Electrical', 'Install 4 downlights in the living room', 'quoted', 2);
+  await makeQuote(quoted, 'Electrical', dave, 420, 'quoted', 1, 1);
+  await makeQuote(quoted, 'Electrical', mike, 385, 'quoted', 1, 2);
+  await makeQuote(quoted, 'Electrical', tom, 510, 'quoted', 0, 1);
+
+  // In progress with one unread message from the tradie.
+  const assigned = await makeRequest('Carpentry', 'Fix sticking back door and replace the frame', 'assigned', 6);
+  const acceptedQuote = await makeQuote(assigned, 'Carpentry', sam, 640, 'accepted', 4, 2);
+  await setDoc(assigned, { acceptedQuoteId: acceptedQuote.id, acceptedTradieId: sam.id }, { merge: true });
+  await setDoc(doc(db, 'serviceRequests', assigned.id, 'private', 'contact'), {
+    customerId: c.userId, tradieId: sam.id, quoteId: acceptedQuote.id,
+    customerAddress: '8 Sample Rd, Bondi Junction NSW', customerPhone: c.phoneNumber, mock: true, sharedAt: daysAgo(3),
+  });
+  const text = 'I can come Thursday morning, does 8am work?';
+  const room = await addDoc(collection(db, 'chatRooms'), {
+    serviceRequestId: assigned.id, quoteId: acceptedQuote.id, customerId: c.userId, customerName,
+    tradieId: sam.id, tradieName: sam.name, trades: ['Carpentry'], suburb: c.postcode, quoteStatus: 'accepted',
+    participants: [c.userId, sam.id], status: 'active', lastMessage: text, lastMessageType: 'text',
+    lastMessageAt: daysAgo(0.1), unreadByCustomer: 1, unreadByTradie: 0, mock: true, createdAt: daysAgo(3),
+  });
+  await addDoc(collection(db, 'chatRooms', room.id, 'messages'), {
+    type: 'text', text, senderId: sam.id, senderName: sam.firstName, receiverId: c.userId,
+    receiverName: c.firstName, read: false, mock: true, createdAt: daysAgo(0.1),
+  });
+
+  // Completed 3 days ago and reviewed (still inside the 30-day edit window).
+  const done = await makeRequest('Plumbing', 'Replace leaking kitchen mixer tap', 'completed', 12, {
+    finalPrice: 280, rating: 5, review: 'Quick, tidy and explained everything.', completedAt: daysAgo(3),
+  });
+  const doneQuote = await makeQuote(done, 'Plumbing', mike, 280, 'accepted', 10, 1);
+  const review = await addDoc(collection(db, 'reviews'), {
+    tradieId: mike.id, customerId: c.userId, customerName, serviceRequestId: done.id, quoteId: doneQuote.id,
+    trades: ['Plumbing'], rating: 5, review: 'Quick, tidy and explained everything.', jobValue: 280,
+    mock: true, createdAt: daysAgo(3),
+  });
+  await setDoc(done, { acceptedQuoteId: doneQuote.id, reviewId: review.id }, { merge: true });
+  console.log(`  ✅ ${customerName} (${c.phoneNumber}): 4 jobs, one per stage`);
 }
 
 // --- Reporting rollups builder ---

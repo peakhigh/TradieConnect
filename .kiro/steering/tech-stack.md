@@ -8,7 +8,7 @@
 | Language | TypeScript 6.0 (strict, everywhere) |
 | Navigation | React Navigation 7 (Stack + Bottom Tabs) |
 | State | React Context API (AuthContext, UserContext) |
-| UI | Gluestack UI + NativeWind (Tailwind) + Styled Components |
+| UI | React Native `StyleSheet` + theme tokens + layout kit (`app/components/layout/`), lucide icons |
 | Icons | Lucide React Native |
 | Forms | React Hook Form |
 | Backend | Firebase (Auth, Firestore, Storage, Cloud Functions) |

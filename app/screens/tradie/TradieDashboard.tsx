@@ -1,14 +1,15 @@
 import React, { useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
-import { Container } from '../../components/UI/Container';
-import { StatCard } from '../../components/UI/StatCard';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Page, PageHeader, Grid, StatTile, Section, Card } from '../../components/layout';
+import { SimpleButton as Button } from '../../components/UI/SimpleButton';
+import { useResponsive } from '../../hooks/useResponsive';
 import { theme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { useFetchDocs } from '../../hooks/useFetchDocs';
-import { formatCurrency, formatTimeAgo } from '../../utils/helpers';
+import { formatCurrency, formatCompactCurrency, formatTimeAgo } from '../../utils/helpers';
 import {
-  Sparkles, Search, Wallet, TrendingUp, MessageCircle,
+  Search, Wallet, TrendingUp, MessageCircle, Star,
   CheckCircle2, XCircle, FileText, Unlock, Gift, Briefcase, RotateCcw,
 } from 'lucide-react-native';
 
@@ -52,6 +53,7 @@ interface ActivityItem {
 export default function TradieDashboard() {
   const { user } = useAuth();
   const navigation = useScreenNavigation();
+  const { isDesktop } = useResponsive();
 
   const { documents: quotes, loading: quotesLoading } = useFetchDocs<QuoteDoc>({
     collectionName: 'quotes',
@@ -119,274 +121,105 @@ export default function TradieDashboard() {
     navigation.navigate('Messages');
   };
 
+  const rating = Number(user?.rating || 0);
+  const firstName = user?.firstName ? `, ${user.firstName}` : '';
+
+  const activityCard = (
+    <Section title="Recent activity">
+      <Card padding={0}>
+        {activityLoading ? (
+          <View style={styles.emptyState}><ActivityIndicator color={theme.colors.primary} /></View>
+        ) : activity.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No activity yet. Unlock a job in Find jobs to get started.</Text>
+          </View>
+        ) : (
+          activity.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <View key={item.id} style={[styles.activityRow, i > 0 && styles.activityDivider]}>
+                <View style={[styles.activityIcon, { backgroundColor: item.color + '1F' }]}>
+                  <Icon size={18} color={item.color} />
+                </View>
+                <View style={styles.activityContent}>
+                  <Text style={styles.activityTitle} numberOfLines={1}>{item.title}</Text>
+                  <Text style={styles.activitySubtitle} numberOfLines={1}>{item.subtitle}</Text>
+                </View>
+                {item.millis > 0 ? <Text style={styles.activityTime}>{formatTimeAgo(new Date(item.millis))}</Text> : null}
+              </View>
+            );
+          })
+        )}
+      </Card>
+    </Section>
+  );
+
+  const shortcuts = (
+    <Section title="Shortcuts">
+      <Grid columns={{ phone: 2 }} gap={12}>
+        {[
+          { icon: Search, title: 'Find jobs', text: 'Browse open requests', onPress: handleExploreJobs, tone: theme.colors.primary },
+          { icon: Wallet, title: 'Wallet', text: 'Balance and top ups', onPress: handleViewWallet, tone: theme.colors.success },
+          { icon: MessageCircle, title: 'Messages', text: 'Chat with customers', onPress: handleViewMessages, tone: theme.colors.secondary },
+          { icon: TrendingUp, title: 'Insights', text: 'Demand by suburb', onPress: () => navigation.navigate('Insights'), tone: '#B45309' },
+        ].map(({ icon: Icon, title, text, onPress, tone }) => (
+          <Card key={title} onPress={onPress} style={styles.shortcut} accessibilityLabel={title}>
+            <View style={[styles.shortcutIcon, { backgroundColor: tone + '1A' }]}><Icon size={20} color={tone} /></View>
+            <Text style={styles.shortcutTitle}>{title}</Text>
+            <Text style={styles.shortcutText}>{text}</Text>
+          </Card>
+        ))}
+      </Grid>
+    </Section>
+  );
+
   return (
-    <Container style={styles.container}>
-      <ScrollView>
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <View style={styles.headerContent}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>
-                  <Sparkles size={24} color={theme.colors.primary} /> Welcome back{user?.firstName ? `, ${user.firstName}` : ''}!
-                </Text>
-                <Text style={styles.subtitle}>
-                  Ready to find your next job opportunity?
-                </Text>
-              </View>
-            </View>
-          </View>
+    <Page>
+      <PageHeader
+        eyebrow="Tradie dashboard"
+        title={`Welcome back${firstName}`}
+        subtitle="New jobs, quotes and your wallet in one place."
+        actions={<Button title="Find jobs" onPress={handleExploreJobs} leftIcon={<Search size={18} color="#FFFFFF" />} />}
+      />
 
-          <View style={styles.quickActions}>
-            <TouchableOpacity onPress={handleExploreJobs} style={styles.linkButton}>
-              <Search size={20} color={theme.colors.primary} />
-              <Text style={styles.linkButtonText}>Explore Jobs</Text>
-            </TouchableOpacity>
-          </View>
+      <Grid columns={{ phone: 2, desktop: 4 }} gap={12} style={styles.stats}>
+        <StatTile label="Wallet balance" value={formatCurrency(user?.walletBalance || 0)} icon={Wallet} tone="success" onPress={handleViewWallet} />
+        <StatTile label="Jobs completed" value={user?.totalJobs || 0} icon={Briefcase} tone="brand" />
+        <StatTile label="Rating" value={rating > 0 ? rating.toFixed(1) : '–'} icon={Star} tone="accent" hint={rating > 0 ? undefined : 'No reviews yet'} />
+        <StatTile label="Total earned" value={formatCompactCurrency((user as any)?.totalEarnings || 0)} icon={TrendingUp} tone="info" onPress={handleViewWallet} />
+      </Grid>
 
-          {/* Stats Overview */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Performance</Text>
-            <View style={styles.statsGrid}>
-              <StatCard
-                number={user?.walletBalance || 0}
-                label="Wallet Balance"
-                color={theme.colors.success}
-                onPress={handleViewWallet}
-              />
-              <StatCard
-                number={user?.totalJobs || 0}
-                label="Total Jobs"
-                color={theme.colors.primary}
-              />
-              <StatCard
-                number={user?.rating || 0}
-                label="Rating"
-                color={theme.colors.warning}
-              />
-              <StatCard
-                number={formatCurrency((user as any)?.totalEarnings || 0)}
-                label="Total Earned"
-                color={theme.colors.success}
-                onPress={handleViewWallet}
-              />
-            </View>
-          </View>
-
-          {/* Recent Activity */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recent Activity</Text>
-            {activityLoading ? (
-              <View style={styles.emptyState}>
-                <ActivityIndicator color={theme.colors.primary} />
-              </View>
-            ) : activity.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyStateText}>
-                  No recent activity. Start exploring jobs to get started!
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.activityList}>
-                {activity.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <View key={item.id} style={styles.activityRow}>
-                      <View style={[styles.activityIcon, { backgroundColor: item.color + '20' }]}>
-                        <Icon size={18} color={item.color} />
-                      </View>
-                      <View style={styles.activityContent}>
-                        <Text style={styles.activityTitle} numberOfLines={1}>{item.title}</Text>
-                        <Text style={styles.activitySubtitle} numberOfLines={1}>{item.subtitle}</Text>
-                      </View>
-                      {item.millis > 0 && (
-                        <Text style={styles.activityTime}>{formatTimeAgo(new Date(item.millis))}</Text>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-
-          {/* Quick Actions */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
-            <View style={styles.actionGrid}>
-              <TouchableOpacity style={styles.actionCard} onPress={handleExploreJobs}>
-                <Search size={32} color={theme.colors.primary} />
-                <Text style={styles.actionTitle}>Find Jobs</Text>
-                <Text style={styles.actionSubtitle}>Browse available requests</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={styles.actionCard} onPress={handleViewWallet}>
-                <Wallet size={32} color={theme.colors.success} />
-                <Text style={styles.actionTitle}>Wallet</Text>
-                <Text style={styles.actionSubtitle}>Manage your credits</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={styles.actionCard} onPress={handleViewMessages}>
-                <MessageCircle size={32} color={theme.colors.info} />
-                <Text style={styles.actionTitle}>Messages</Text>
-                <Text style={styles.actionSubtitle}>Chat with customers</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Insights')}>
-                <TrendingUp size={32} color={theme.colors.warning} />
-                <Text style={styles.actionTitle}>Analytics</Text>
-                <Text style={styles.actionSubtitle}>View performance</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      {isDesktop ? (
+        <View style={styles.columns}>
+          <View style={styles.mainCol}>{activityCard}</View>
+          <View style={styles.sideCol}>{shortcuts}</View>
         </View>
-      </ScrollView>
-    </Container>
+      ) : (
+        <>
+          {activityCard}
+          {shortcuts}
+        </>
+      )}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  content: {
-    padding: theme.spacing.xxl,
-  },
-  header: {
-    marginBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.xl,
-    ...theme.shadows.sm,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flex: 1,
-  },
-  title: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.xxl : theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing.xs,
-  },
-  subtitle: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.md : theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-    flexWrap: 'wrap',
-    flexShrink: 1,
-  },
-  quickActions: {
-    marginBottom: theme.spacing.xxl,
-    alignItems: 'flex-end',
-  },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-  },
-  linkButtonText: {
-    fontSize: Platform.OS === 'web' ? theme.fontSize.lg : theme.fontSize.md,
-    color: theme.colors.primary,
-    fontWeight: theme.fontWeight.semibold,
-    marginLeft: theme.spacing.sm,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: Platform.OS === 'web' ? 20 : 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 16,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.md,
-  },
-  emptyState: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    alignItems: 'center',
-  },
-  emptyStateText: {
-    color: '#6b7280',
-    textAlign: 'center',
-    flexWrap: 'wrap',
-  },
-  activityList: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border.light,
-    overflow: 'hidden',
-    ...theme.shadows.sm,
-  },
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border.light,
-  },
-  activityIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  activityContent: {
-    flex: 1,
-    marginLeft: theme.spacing.md,
-  },
-  activityTitle: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold as any,
-    color: theme.colors.text.primary,
-  },
-  activitySubtitle: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-    marginTop: 2,
-  },
-  activityTime: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.text.tertiary,
-    marginLeft: theme.spacing.sm,
-  },
-  actionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.md,
-  },
-  actionCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    alignItems: 'center',
-    flex: 1,
-    minWidth: 150,
-    borderWidth: 1,
-    borderColor: theme.colors.border.light,
-    ...theme.shadows.sm,
-  },
-  actionTitle: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.text.primary,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  actionSubtitle: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text.secondary,
-    textAlign: 'center',
-  },
+  stats: { marginBottom: 28 },
+  columns: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  mainCol: { flex: 3, minWidth: 0 },
+  sideCol: { flex: 2, minWidth: 0 },
+  emptyState: { padding: 24, alignItems: 'center' },
+  emptyStateText: { color: theme.colors.text.secondary, textAlign: 'center' },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  activityDivider: { borderTopWidth: 1, borderTopColor: theme.colors.border.light },
+  activityIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  activityContent: { flex: 1, minWidth: 0 },
+  activityTitle: { fontSize: theme.fontSize.md, fontWeight: '600', color: theme.colors.text.primary },
+  activitySubtitle: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, marginTop: 2 },
+  activityTime: { fontSize: theme.fontSize.xs, color: theme.colors.text.tertiary },
+  shortcut: { height: '100%' },
+  shortcutIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  shortcutTitle: { fontSize: theme.fontSize.md, fontWeight: '700', color: theme.colors.text.primary },
+  shortcutText: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, marginTop: 2 },
 });

@@ -442,6 +442,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flex: 1,
     paddingHorizontal: 16,
+    width: '100%', maxWidth: 860, alignSelf: 'center',
   },
   section: {
     marginTop: 20,

@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, PhoneAuthProvider, signInWithCredential, RecaptchaVerifier, connectAuthEmulator, onAuthStateChanged, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, collection, query, where, getDocs, limit, onSnapshot, doc, orderBy, addDoc, deleteDoc, updateDoc, serverTimestamp, Timestamp, startAfter, endBefore, limitToLast, arrayUnion, startAt, getCountFromServer, getDoc, getDocsFromServer } from 'firebase/firestore';
-import { getStorage, connectStorageEmulator, ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
+import { getAuth, signInWithPhoneNumber, RecaptchaVerifier, connectAuthEmulator, onAuthStateChanged, signOut } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator, collection, query, where, getDocs, limit, onSnapshot, doc, orderBy, addDoc, deleteDoc, updateDoc, setDoc, serverTimestamp, Timestamp, startAfter, endBefore, limitToLast, arrayUnion, startAt, getCountFromServer, getDoc, getDocsFromServer, writeBatch } from 'firebase/firestore';
+import { getStorage, connectStorageEmulator, ref, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
 import { Platform } from 'react-native';
 
@@ -84,13 +84,13 @@ console.log('🔥 Firebase initialized:', {
   platform: Platform.OS,
 });
 
-// --- Phone Auth Helpers ---
-export const phoneProvider = new PhoneAuthProvider(auth);
-
+// --- Phone Auth ---
+// sendPhoneOtp has the same signature in firebase.native.ts, so screens never
+// touch reCAPTCHA or SDK-specific confirmation objects directly.
 let recaptchaVerifier: RecaptchaVerifier | null = null;
 
-export const getRecaptchaVerifier = () => {
-  if (Platform.OS === 'web' && !recaptchaVerifier) {
+const getRecaptchaVerifier = () => {
+  if (!recaptchaVerifier) {
     recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
       size: 'invisible',
       callback: () => {
@@ -104,32 +104,9 @@ export const getRecaptchaVerifier = () => {
   return recaptchaVerifier;
 };
 
-export const verifyPhoneNumber = async (phoneNumber: string) => {
-  try {
-    if (Platform.OS === 'web') {
-      const appVerifier = getRecaptchaVerifier();
-      if (!appVerifier) throw new Error('reCAPTCHA not initialized');
-      const verificationId = await phoneProvider.verifyPhoneNumber(phoneNumber, appVerifier);
-      return verificationId;
-    } else {
-      // Mobile phone auth — implement with native Firebase SDK when needed
-      throw new Error('Mobile phone auth not implemented yet');
-    }
-  } catch (error) {
-    console.error('Error verifying phone number:', error);
-    throw error;
-  }
-};
-
-export const signInWithPhoneCredential = async (verificationId: string, code: string) => {
-  try {
-    const credential = PhoneAuthProvider.credential(verificationId, code);
-    const result = await signInWithCredential(auth, credential);
-    return result;
-  } catch (error) {
-    console.error('Error signing in with phone credential:', error);
-    throw error;
-  }
+export const sendPhoneOtp = async (phoneNumber: string, options: { skipCaptcha?: boolean } = {}) => {
+  const appVerifier = options.skipCaptcha ? undefined : getRecaptchaVerifier();
+  return signInWithPhoneNumber(auth, phoneNumber, appVerifier);
 };
 
 // --- Re-exports for convenience ---
@@ -140,13 +117,15 @@ export {
   signOut,
   // Firestore
   collection, query, where, getDocs, getDocsFromServer, limit, onSnapshot, doc, orderBy,
-  addDoc, deleteDoc, updateDoc, serverTimestamp, Timestamp,
+  addDoc, deleteDoc, updateDoc, setDoc, serverTimestamp, Timestamp,
   startAfter, endBefore, limitToLast, arrayUnion, startAt,
-  getCountFromServer, getDoc,
+  getCountFromServer, getDoc, writeBatch,
   // Functions
   httpsCallable,
   // Storage
-  ref, uploadBytesResumable, getDownloadURL, deleteObject,
+  ref, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject,
 };
+export type { User as FirebaseUser, ConfirmationResult } from 'firebase/auth';
+export type { DocumentData, DocumentSnapshot, QueryConstraint, QuerySnapshot } from 'firebase/firestore';
 
 export default app;

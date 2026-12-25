@@ -14,7 +14,7 @@ import { theme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useUser } from '../../context/UserContext';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
-import { ArrowLeft, Send, Paperclip, FileText } from 'lucide-react-native';
+import { ArrowLeft, Send, Paperclip, FileText, MessageCircle } from 'lucide-react-native';
 import { formatTimeAgo } from '../../utils/helpers';
 import QuoteCard from '../../components/chat/QuoteCard';
 import AttachmentMenu from '../../components/chat/AttachmentMenu';
@@ -31,7 +31,12 @@ import {
   getChatRoom,
 } from '../../services/chatService';
 
-export default function ChatScreen({ chatRoomId, otherPartyName }: { chatRoomId?: string; otherPartyName?: string }) {
+export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
+  chatRoomId?: string;
+  otherPartyName?: string;
+  /** Shown beside the conversation list (desktop): no back button. */
+  embedded?: boolean;
+}) {
   const { user } = useAuth();
   const { navigate } = useScreenNavigation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -226,7 +231,11 @@ export default function ChatScreen({ chatRoomId, otherPartyName }: { chatRoomId?
     return (
       <View style={styles.container}>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Select a conversation to start chatting</Text>
+          <View style={styles.emptyIcon}>
+            <MessageCircle size={28} color={theme.colors.primary} />
+          </View>
+          <Text style={styles.emptyTitle}>Pick a conversation</Text>
+          <Text style={styles.emptyText}>Choose a chat on the left to read and reply.</Text>
         </View>
       </View>
     );
@@ -240,9 +249,11 @@ export default function ChatScreen({ chatRoomId, otherPartyName }: { chatRoomId?
     >
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigate('Messages')} style={styles.backButton}>
-          <ArrowLeft size={22} color={theme.colors.text.primary} />
-        </TouchableOpacity>
+        {!embedded ? (
+          <TouchableOpacity onPress={() => navigate('Messages')} style={styles.backButton} accessibilityLabel="Back to messages">
+            <ArrowLeft size={22} color={theme.colors.text.primary} />
+          </TouchableOpacity>
+        ) : null}
         <View style={styles.headerInfo}>
           <Text style={styles.headerName} numberOfLines={1}>{otherPartyName || 'Chat'}</Text>
         </View>
@@ -445,6 +456,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 40,
   },
+  emptyIcon: {
+    width: 64, height: 64, borderRadius: 20, backgroundColor: theme.colors.primaryLight,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.text.primary, marginBottom: 4 },
   emptyText: {
     fontSize: 14,
     color: theme.colors.text.secondary,

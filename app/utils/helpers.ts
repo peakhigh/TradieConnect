@@ -1,4 +1,4 @@
-import { Platform, Dimensions } from 'react-native';
+import { Platform } from 'react-native';
 
 export function isWeb(): boolean {
   return Platform.OS === 'web';
@@ -12,13 +12,6 @@ export function isDev(): boolean {
   return process.env.NODE_ENV === 'development' || __DEV__;
 }
 
-export function isMobileOrWebMobile(): boolean {
-  if (Platform.OS === 'web') {
-    return Dimensions.get('window').width < 500;
-  }
-  return true;
-}
-
 export function formatNumber(num: number): string {
   if (num >= 1e9) return (num / 1e9).toFixed(1) + 'B';
   if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
@@ -26,8 +19,22 @@ export function formatNumber(num: number): string {
   return num.toString();
 }
 
-export function formatCurrency(amount: number, currency = 'AUD'): string {
-  return `$${amount.toFixed(2)}`;
+/** "$1,234.50" (or "-$0.50"); tolerates undefined/NaN. */
+export function formatCurrency(amount: number, currency = 'AUD', decimals = 2): string {
+  const n = Number(amount) || 0;
+  const [whole, frac] = Math.abs(n).toFixed(decimals).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${n < 0 ? '-' : ''}$${grouped}${frac ? `.${frac}` : ''}`;
+}
+
+/** Short money for tight spaces: "$950", "$7.2k", "$1.3m". */
+export function formatCompactCurrency(amount: number): string {
+  const n = Number(amount) || 0;
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}m`;
+  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${sign}$${Math.round(abs)}`;
 }
 
 export function formatMobileNumber(mobile: string): string {

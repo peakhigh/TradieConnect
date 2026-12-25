@@ -1,24 +1,40 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator, ViewStyle, TextStyle, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { createCursorStyle } from '../../theme/crossPlatform';
+import { Pressable, Text, ActivityIndicator, ViewStyle, TextStyle, View, StyleProp } from 'react-native';
 import { theme } from '../../theme/theme';
+
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'success';
+  variant?: Variant;
   size?: 'small' | 'medium' | 'large';
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
   fullWidth?: boolean;
   leftIcon?: React.ReactNode;
   /** Stable id for E2E; falls back to a slug of the title. */
   testID?: string;
 }
 
+const VARIANTS: Record<Variant, { bg: string; bgHover: string; fg: string; border?: string }> = {
+  primary: { bg: theme.colors.primary, bgHover: theme.colors.primaryDark, fg: '#FFFFFF' },
+  secondary: { bg: theme.colors.secondary, bgHover: '#155E75', fg: '#FFFFFF' },
+  success: { bg: theme.colors.success, bgHover: '#047857', fg: '#FFFFFF' },
+  danger: { bg: theme.colors.error, bgHover: '#B91C1C', fg: '#FFFFFF' },
+  outline: { bg: theme.colors.surface, bgHover: theme.colors.surfaceSecondary, fg: theme.colors.primary, border: theme.colors.border.medium },
+  ghost: { bg: 'transparent', bgHover: theme.colors.surfaceSecondary, fg: theme.colors.primary },
+};
+
+const SIZES = {
+  small: { minHeight: 36, paddingHorizontal: 14, fontSize: 14 },
+  medium: { minHeight: 44, paddingHorizontal: 18, fontSize: 15 },
+  large: { minHeight: 52, paddingHorizontal: 24, fontSize: 16 },
+};
+
+/** Solid brand-coloured button used across the app (no gradients). */
 export const SimpleButton: React.FC<ButtonProps> = ({
   title,
   onPress,
@@ -33,153 +49,44 @@ export const SimpleButton: React.FC<ButtonProps> = ({
   testID,
 }) => {
   const _tid = testID || `btn-${(title||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}`;
-  const getButtonStyle = (): ViewStyle => {
-    const baseStyle: ViewStyle = {
-      borderRadius: theme.borderRadius.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: theme.minHeight.button,
-      ...theme.shadows.md,
-      ...createCursorStyle('pointer'),
-    };
-
-    const sizeStyle: ViewStyle = {
-      small: { paddingHorizontal: theme.padding.md, paddingVertical: theme.padding.sm },
-      medium: { paddingHorizontal: theme.padding.lg, paddingVertical: theme.padding.md },
-      large: { paddingHorizontal: theme.padding.xl, paddingVertical: theme.padding.lg },
-    }[size];
-
-    const variantStyle: ViewStyle = {
-      primary: { backgroundColor: theme.colors.primary },
-      secondary: { backgroundColor: theme.colors.secondary },
-      outline: { 
-        backgroundColor: 'transparent',
-        borderWidth: theme.borderWidth.medium,
-        borderColor: theme.colors.primary,
-      },
-      danger: { backgroundColor: theme.colors.error },
-      success: { backgroundColor: theme.colors.success },
-    }[variant];
-
-    const widthStyle: ViewStyle = fullWidth ? { width: '100%' } : {};
-
-    return {
-      ...baseStyle,
-      ...sizeStyle,
-      ...variantStyle,
-      ...widthStyle,
-      opacity: disabled ? theme.opacity.disabled : 1,
-    };
-  };
-
-  const getTextStyle = (): TextStyle => {
-    const baseStyle: TextStyle = {
-      fontWeight: theme.fontWeight.bold,
-      textAlign: 'center',
-      fontFamily: theme.fontFamily.bold,
-    };
-
-    const sizeStyle: TextStyle = {
-      small: { fontSize: theme.fontSize.sm },
-      medium: { fontSize: theme.fontSize.md },
-      large: { fontSize: theme.fontSize.lg },
-    }[size];
-
-    const variantStyle: TextStyle = {
-      primary: { color: theme.colors.text.inverse },
-      secondary: { color: theme.colors.text.inverse },
-      outline: { color: theme.colors.primary },
-      danger: { color: theme.colors.text.inverse },
-      success: { color: theme.colors.text.inverse },
-    }[variant];
-
-    return {
-      ...baseStyle,
-      ...sizeStyle,
-      ...variantStyle,
-    };
-  };
-
-  const getGradientColors = (): string[] => {
-    switch (variant) {
-      case 'primary':
-        return ['#667eea', '#764ba2'];
-      case 'secondary':
-        return ['#f093fb', '#f5576c'];
-      case 'success':
-        return ['#4facfe', '#00f2fe'];
-      case 'danger':
-        return ['#fa709a', '#fee140'];
-      default:
-        return ['#667eea', '#764ba2'];
-    }
-  };
-
-  const isGradientVariant = variant !== 'outline';
-
-  if (isGradientVariant) {
-    return (
-      <TouchableOpacity
-        onPress={onPress}
-        disabled={disabled || loading}
-        style={[getButtonStyle(), style]}
-        activeOpacity={0.8}
-        testID={_tid}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: disabled || loading, busy: loading }}
-        accessibilityLabel={title}
-      >
-        <LinearGradient
-          colors={getGradientColors()}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 0,
-            borderRadius: theme.borderRadius.lg,
-          }}
-        />
-        {loading ? (
-          <ActivityIndicator color="#ffffff" size="small" />
-        ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.gap.lg }}>
-            {leftIcon}
-            <Text style={[getTextStyle(), textStyle]}>
-              {title}
-            </Text>
-          </View>
-        )}
-      </TouchableOpacity>
-    );
-  }
+  const v = VARIANTS[variant];
+  const s = SIZES[size];
+  const inactive = disabled || loading;
 
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
-      disabled={disabled || loading}
-      style={[getButtonStyle(), style]}
-      activeOpacity={0.8}
+      disabled={inactive}
       testID={_tid}
       accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading }}
       accessibilityLabel={title}
+      style={({ pressed, hovered }: any) => [
+        {
+          minHeight: s.minHeight,
+          paddingHorizontal: s.paddingHorizontal,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: hovered || pressed ? v.bgHover : v.bg,
+          borderWidth: v.border ? 1 : 0,
+          borderColor: v.border,
+          opacity: inactive ? theme.opacity.disabled : pressed ? 0.9 : 1,
+        } as ViewStyle,
+        fullWidth && { width: '100%' as const },
+        style,
+      ]}
     >
       {loading ? (
-        <ActivityIndicator 
-          color={variant === 'outline' ? '#2563eb' : '#ffffff'} 
-          size="small" 
-        />
+        <ActivityIndicator color={v.fg} size="small" />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.gap.lg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {leftIcon}
-          <Text style={[getTextStyle(), textStyle]}>
+          <Text style={[{ color: v.fg, fontSize: s.fontSize, fontWeight: '700', textAlign: 'center' }, textStyle]}>
             {title}
           </Text>
         </View>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 };

@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useEffect, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
-import { User as FirebaseUser, onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '../services/firebase';
+import { auth, db, onAuthStateChanged, signOut as firebaseSignOut, doc, getDoc, onSnapshot } from '../services/firebase';
+import type { FirebaseUser } from '../services/firebase';
 import { User } from '../types';
 
 // --- State & Actions ---
@@ -134,12 +133,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Listen to Firebase auth state, then to the signed-in user's own profile so
   // server-side changes (wallet after unlock/recharge, approval, rating) show
   // up without a reload.
-  useEffect(() => {
-    let unsubscribeProfile: (() => void) | null = null;
+  const profileUnsub = useRef<(() => void) | null>(null);
 
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      unsubscribeProfile?.();
-      unsubscribeProfile = null;
+      profileUnsub.current?.();
+      profileUnsub.current = null;
 
       if (!fbUser) {
         // No Firebase session: the cached profile is stale (signed out, token
@@ -149,7 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      unsubscribeProfile = onSnapshot(
+      profileUnsub.current = onSnapshot(
         doc(db, 'users', fbUser.uid),
         (userDoc) => {
           if (userDoc.exists()) {
@@ -169,16 +168,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => {
-      unsubscribeProfile?.();
+      profileUnsub.current?.();
       unsubscribe();
     };
   }, []);
 
   const signOut = useCallback(async () => {
     try {
-      await firebaseSignOut(auth);
+      // Drop the user first so every screen/context tears down its Firestore
+      // listeners, then end the Firebase session. Signing out first left
+      // those listeners running and they failed with permission-denied.
+      profileUnsub.current?.();
+      profileUnsub.current = null;
       persistUser(null);
       dispatch({ type: 'LOGOUT' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await firebaseSignOut(auth);
 
       if (Platform.OS === 'web') {
         window.location.href = '/';
@@ -217,7 +222,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     dispatch({ type: 'CLEAR_SUCCESS' });
   }, []);
 
-  const value: AuthContextType = {
+  const value = useMemo<AuthContextType>(() => ({
     user: state.user,
     firebaseUser: state.firebaseUser,
     loading: state.loading,
@@ -230,7 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     successMessage: state.successMessage,
     clearSuccessMessage,
     dispatch,
-  };
+  }), [state, signOut, setUser, refreshUser, showSuccessMessage, clearSuccessMessage]);
 
   return (
     <AuthContext.Provider value={value}>

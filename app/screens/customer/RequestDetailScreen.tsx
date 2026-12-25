@@ -10,6 +10,8 @@ import {
   Pressable,
   TextInput,
   ActivityIndicator,
+  Image,
+  Linking,
 } from 'react-native';
 import {
   doc,
@@ -17,7 +19,7 @@ import {
   collection,
   query,
   where,
-} from 'firebase/firestore';
+} from '../../services/firebase';
 import {
   ArrowLeft,
   DollarSign,
@@ -27,13 +29,19 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
+  Pencil,
+  Paperclip,
 } from 'lucide-react-native';
+import { ImageViewer } from '../../components/UI/ImageViewer';
 import { Container } from '../../components/UI/Container';
 import { StatusBadge } from '../../components/UI/StatusBadge';
 import { CompleteJobModal } from '../../components/customer/CompleteJobModal';
+import { canEditReview } from '../../services/reviewsService';
 import { QuoteComparison } from '../../components/customer/QuoteComparison';
 import { List, Columns3 } from 'lucide-react-native';
 import { theme } from '../../theme/theme';
+import { useResponsive } from '../../hooks/useResponsive';
+import { formatCurrency } from '../../utils/helpers';
 import { db } from '../../services/firebase';
 import { runCloudFunction } from '../../services/cloudFunctions';
 import { useAuth } from '../../context/AuthContext';
@@ -51,10 +59,17 @@ const toDate = (value: any): Date | null => {
 // older docs may use 'pending'.
 const isActionable = (status: Quote['status']) => status === 'quoted' || status === 'pending';
 
-export default function RequestDetailScreen({ requestId: requestIdProp }: { requestId?: string } = {}) {
+interface RequestDetailProps {
+  requestId?: string;
+  /** Rendered inside the dashboard's side panel: no back link, single column. */
+  embedded?: boolean;
+}
+
+export default function RequestDetailScreen({ requestId: requestIdProp, embedded = false }: RequestDetailProps = {}) {
   const requestId = requestIdProp;
   const { user } = useAuth();
   const navigation = useScreenNavigation();
+  const { isPhone, isDesktop, gutter } = useResponsive();
 
   const [request, setRequest] = useState<ServiceRequest | null>(null);
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -66,6 +81,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
   const [declineTarget, setDeclineTarget] = useState<Quote | null>(null);
   const [showCancel, setShowCancel] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
+  const [showEditReview, setShowEditReview] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState(user?.phoneNumber || '');
   const [busy, setBusy] = useState<string | null>(null);
@@ -143,6 +160,15 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
   const status = (request?.status || 'new') as ServiceRequestStatus;
   const isOpenForQuotes = status === 'new' || status === 'quoted';
   const isAssigned = status === 'assigned';
+  const r = request as any;
+  const wideLayout = isDesktop && !embedded;
+  const photos: string[] = Array.isArray(r?.photos) ? r.photos.filter((p: any) => typeof p === 'string') : [];
+  const documents: { url: string; name: string }[] = Array.isArray(r?.documents)
+    ? r.documents
+        .map((d: any, i: number) => (typeof d === 'string' ? { url: d, name: `File ${i + 1}` } : { url: d?.url || d?.downloadURL, name: d?.name || `File ${i + 1}` }))
+        .filter((d: any) => !!d.url)
+    : [];
+  const hasReview = status === 'completed' && typeof r?.rating === 'number';
   const tradeLabel = request?.trades?.join(', ') || request?.tradeType || 'Service';
 
   // --- Actions ---
@@ -222,12 +248,17 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
   }
 
   return (
-    <Container style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={20} color={theme.colors.text.secondary} />
-          <Text style={styles.backButtonText}>Back</Text>
-        </TouchableOpacity>
+    <Container scrollable={false} style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, { padding: embedded ? 20 : gutter }, embedded && styles.scrollEmbedded]}
+      >
+        {!isPhone && !embedded ? (
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <ArrowLeft size={20} color={theme.colors.text.secondary} />
+            <Text style={styles.backButtonText}>Back</Text>
+          </TouchableOpacity>
+        ) : null}
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 40 }} color={theme.colors.primary} />
@@ -236,22 +267,76 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
             <Text style={styles.emptyText}>Request not found.</Text>
           </View>
         ) : (
-          <>
+          <View style={wideLayout ? styles.columns : undefined}>
             {/* Request summary */}
-            <View style={styles.card}>
+            <View style={[styles.card, wideLayout && styles.summaryCol]}>
               <View style={styles.summaryHeader}>
                 <Text style={styles.tradeLabel}>{tradeLabel}</Text>
                 <StatusBadge status={status} userType="customer" size="medium" />
               </View>
               {!!request.postcode && <Text style={styles.meta}>Postcode {request.postcode}</Text>}
               {!!request.description && <Text style={styles.description}>{request.description}</Text>}
-              <Text style={styles.meta}>Posted {request.createdAt.toLocaleDateString()}</Text>
+              <Text style={styles.meta}>Posted {request.createdAt.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+
+              {photos.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
+                  {photos.map((uri, i) => (
+                    <TouchableOpacity key={uri + i} onPress={() => setPhotoIndex(i)} accessibilityLabel={`Photo ${i + 1}`}>
+                      <Image source={{ uri }} style={styles.photo} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+              {documents.length > 0 && (
+                <View style={styles.docList}>
+                  {documents.map((d, i) => (
+                    <TouchableOpacity key={d.url + i} style={styles.docRow} onPress={() => Linking.openURL(d.url)}>
+                      <Paperclip size={14} color={theme.colors.text.secondary} />
+                      <Text style={styles.docName} numberOfLines={1}>{d.name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              {isOpenForQuotes && (
+                <TouchableOpacity
+                  testID="btn-edit-job"
+                  style={styles.editJobBtn}
+                  onPress={() => navigation.navigate('PostRequest' as never, { editRequestId: requestId })}
+                >
+                  <Pencil size={14} color={theme.colors.primary} />
+                  <Text style={styles.reviewEditText}>Edit job details</Text>
+                </TouchableOpacity>
+              )}
 
               {isAssigned && (
                 <TouchableOpacity style={styles.completeBtn} onPress={() => setShowComplete(true)}>
                   <CheckCircle2 size={18} color="#FFF" />
                   <Text style={styles.completeBtnText}>Mark Job Complete</Text>
                 </TouchableOpacity>
+              )}
+              {hasReview && (
+                <View style={styles.reviewBox}>
+                  <View style={styles.reviewHead}>
+                    <Text style={styles.reviewTitle}>Your review</Text>
+                    <View style={styles.reviewStars}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} size={15} color={theme.colors.accent} fill={n <= r.rating ? theme.colors.accent : 'none'} />
+                      ))}
+                    </View>
+                  </View>
+                  <Text style={r.review ? styles.reviewText : styles.reviewEmpty}>
+                    {r.review ? `“${r.review}”` : 'No written review.'}
+                  </Text>
+                  <View style={styles.reviewHead}>
+                    <Text style={styles.reviewMeta}>{r.reviewEditedAt ? 'Edited' : ' '}</Text>
+                    {canEditReview(r.completedAt) && (
+                      <TouchableOpacity testID="btn-edit-review" onPress={() => setShowEditReview(true)} style={styles.reviewEditBtn}>
+                        <Pencil size={14} color={theme.colors.primary} />
+                        <Text style={styles.reviewEditText}>Edit review</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
               )}
               {(isOpenForQuotes || isAssigned) && (
                 <TouchableOpacity style={styles.cancelLink} onPress={() => setShowCancel(true)}>
@@ -262,6 +347,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
               )}
             </View>
 
+            <View style={wideLayout ? styles.quotesCol : undefined}>
             {/* Quotes */}
             <View style={styles.quotesHeaderRow}>
               <Text style={styles.sectionTitle}>Quotes ({quotes.length})</Text>
@@ -324,15 +410,15 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
                           </View>
                         )}
                       </View>
-                      <Text style={styles.price}>${(quote.totalPrice || 0).toFixed(2)}</Text>
+                      <Text style={styles.price}>{formatCurrency(quote.totalPrice || 0)}</Text>
                     </View>
 
                     <View style={styles.breakdownRow}>
                       <View style={styles.breakItem}>
                         <DollarSign size={14} color={theme.colors.text.tertiary} />
                         <Text style={styles.breakText}>
-                          Materials ${(quote.materialsCost || 0).toFixed(0)} · Labour $
-                          {(quote.laborCost || 0).toFixed(0)}
+                          Materials {formatCurrency(quote.materialsCost || 0, 'AUD', 0)} · Labour{' '}
+                          {formatCurrency(quote.laborCost || 0, 'AUD', 0)}
                         </Text>
                       </View>
                       {(quote.timelineDays || 0) > 0 && (
@@ -385,7 +471,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
                 );
               })
             )}
-          </>
+            </View>
+          </View>
         )}
       </ScrollView>
 
@@ -405,8 +492,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
             </View>
             <Text style={styles.modalTitle}>Accept this quote?</Text>
             <Text style={styles.modalSubtitle}>
-              Accepting <Text style={styles.bold}>{acceptTarget?.tradieName}</Text>'s $
-              {(acceptTarget?.totalPrice || 0).toFixed(2)} quote shares your address and phone so they
+              Accepting <Text style={styles.bold}>{acceptTarget?.tradieName}</Text>'s{' '}
+              {formatCurrency(acceptTarget?.totalPrice || 0)} quote shares your address and phone so they
               can start. Other quotes will be declined.
             </Text>
 
@@ -552,13 +639,47 @@ export default function RequestDetailScreen({ requestId: requestIdProp }: { requ
         serviceRequestId={requestId}
         tradeLabel={tradeLabel}
       />
+      <ImageViewer
+        visible={photoIndex !== null}
+        onClose={() => setPhotoIndex(null)}
+        images={photos}
+        initialIndex={photoIndex ?? 0}
+      />
+      <CompleteJobModal
+        mode="edit"
+        visible={showEditReview}
+        onClose={() => setShowEditReview(false)}
+        serviceRequestId={requestId}
+        tradeLabel={tradeLabel}
+        initialRating={hasReview ? r.rating : 0}
+        initialReview={hasReview ? r.review || '' : ''}
+      />
     </Container>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { padding: 20, paddingBottom: 40 },
+  scroll: { paddingBottom: 40, width: '100%', maxWidth: 1280, alignSelf: 'center' },
+  scrollEmbedded: { maxWidth: undefined },
+  photoRow: { gap: 8, paddingVertical: 10 },
+  photo: { width: 84, height: 84, borderRadius: 8, backgroundColor: theme.colors.surfaceSecondary },
+  docList: { gap: 6, marginTop: 4 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  docName: { flex: 1, fontSize: 13, color: theme.colors.primary },
+  editJobBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingVertical: 6, alignSelf: 'flex-start' },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  summaryCol: { flex: 2, minWidth: 0 },
+  reviewBox: { marginTop: 16, padding: 14, borderRadius: 10, backgroundColor: theme.colors.surfaceSecondary, gap: 6 },
+  reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  reviewTitle: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.text.primary },
+  reviewStars: { flexDirection: 'row', gap: 2 },
+  reviewText: { fontSize: theme.fontSize.sm, lineHeight: 20, color: theme.colors.text.primary, fontStyle: 'italic' },
+  reviewEmpty: { fontSize: theme.fontSize.sm, color: theme.colors.text.tertiary },
+  reviewMeta: { fontSize: theme.fontSize.xs, color: theme.colors.text.tertiary },
+  reviewEditBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8 },
+  reviewEditText: { fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.primary },
+  quotesCol: { flex: 3, minWidth: 0 },
   backButton: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16, paddingVertical: 8 },
   backButtonText: { fontSize: 16, color: theme.colors.text.secondary },
   card: {

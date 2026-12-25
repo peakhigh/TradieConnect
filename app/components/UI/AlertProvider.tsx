@@ -177,6 +177,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
                     key={`${button.text}-${index}`}
                     style={[
                       styles.modalBtn,
+                      !isSingle && styles.modalBtnInRow,
                       useSecondary ? styles.modalGoBackBtn : { backgroundColor: tone.confirmBg },
                     ]}
                     onPress={() => handlePress(button)}
@@ -242,8 +243,9 @@ const styles = StyleSheet.create({
   },
   modalButtonRow: { flexDirection: 'row', gap: 12 },
   modalButtonColumn: { flexDirection: 'column' },
+  // flex: 1 only in a row: in the single-button column it collapses the height on native.
+  modalBtnInRow: { flex: 1 },
   modalBtn: {
-    flex: 1,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',

@@ -1,163 +1,118 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { Wrench, LogOut } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
-import { useUser } from '../context/UserContext';
-import { useNotifications } from '../context/NotificationsContext';
 import { theme } from '../theme/theme';
-import {
-  Home,
-  Search,
-  History,
-  MessageCircle,
-  User,
-  Wallet,
-  Bell,
-  Settings,
-  HelpCircle,
-  LogOut,
-  TrendingUp,
-} from 'lucide-react-native';
+import { formatCurrency } from '../utils/helpers';
+import type { ShellNavItem } from './AppShell';
 
-interface SidebarItem {
-  name: string;
-  label: string;
-  icon: any;
-  route: string;
-  section: 'primary' | 'secondary';
-}
-
-const TRADIE_MENU: SidebarItem[] = [
-  { name: 'Dashboard', label: 'Dashboard', icon: Home, route: 'Dashboard', section: 'primary' },
-  { name: 'Explorer', label: 'Explorer', icon: Search, route: 'Explorer', section: 'primary' },
-  { name: 'Insights', label: 'Insights', icon: TrendingUp, route: 'Insights', section: 'primary' },
-  { name: 'History', label: 'History', icon: History, route: 'History', section: 'primary' },
-  { name: 'Messages', label: 'Messages', icon: MessageCircle, route: 'Messages', section: 'primary' },
-  { name: 'Profile', label: 'Profile', icon: User, route: 'Profile', section: 'primary' },
-  { name: 'Wallet', label: 'Wallet', icon: Wallet, route: 'Wallet', section: 'secondary' },
-  { name: 'Notifications', label: 'Notifications', icon: Bell, route: 'Notifications', section: 'secondary' },
-  { name: 'Settings', label: 'Settings', icon: Settings, route: 'Settings', section: 'secondary' },
-  { name: 'Help', label: 'Help & FAQ', icon: HelpCircle, route: 'Help', section: 'secondary' },
-];
-
-const CUSTOMER_MENU: SidebarItem[] = [
-  { name: 'Dashboard', label: 'Dashboard', icon: Home, route: 'Dashboard', section: 'primary' },
-  { name: 'PostRequest', label: 'Post Request', icon: Search, route: 'PostRequest', section: 'primary' },
-  { name: 'History', label: 'History', icon: History, route: 'History', section: 'primary' },
-  { name: 'Messages', label: 'Messages', icon: MessageCircle, route: 'Messages', section: 'primary' },
-  { name: 'Profile', label: 'Profile', icon: User, route: 'Profile', section: 'primary' },
-  { name: 'Notifications', label: 'Notifications', icon: Bell, route: 'Notifications', section: 'secondary' },
-  { name: 'Settings', label: 'Settings', icon: Settings, route: 'Settings', section: 'secondary' },
-  { name: 'Help', label: 'Help & FAQ', icon: HelpCircle, route: 'Help', section: 'secondary' },
-];
-
-interface WebSidebarProps {
+interface SideNavProps {
+  primary: ShellNavItem[];
+  secondary: ShellNavItem[];
   activeRoute: string;
   onNavigate: (route: string) => void;
+  roleLabel: string;
+  /** Icon rail for tablet widths. */
+  compact?: boolean;
 }
 
-export default function WebSidebar({ activeRoute, onNavigate }: WebSidebarProps) {
+/** Navy sidebar (desktop) / icon rail (tablet) for the signed-in app. */
+export default function SideNav({ primary, secondary, activeRoute, onNavigate, roleLabel, compact }: SideNavProps) {
   const { user, logout } = useAuth();
-  const { unreadMessageCount } = useUser();
-  const { unreadCount: unreadNotifications } = useNotifications();
   const isTradie = user?.userType === 'tradie';
-  const menu = isTradie ? TRADIE_MENU : CUSTOMER_MENU;
+  const initial = user?.firstName?.charAt(0)?.toUpperCase() || 'U';
 
-  const primaryItems = menu.filter(item => item.section === 'primary');
-  const secondaryItems = menu.filter(item => item.section === 'secondary');
-
-  const badgeFor = (route: string): number => {
-    if (route === 'Messages') return unreadMessageCount;
-    if (route === 'Notifications') return unreadNotifications;
-    return 0;
-  };
-
-  const renderItem = (item: SidebarItem) => {
-    const isActive = activeRoute === item.route;
-    const IconComponent = item.icon;
-    const badge = badgeFor(item.route);
-
+  const renderItem = (item: ShellNavItem) => {
+    const active = activeRoute === item.route;
+    const Icon = item.icon;
+    const badge = item.badge || 0;
     return (
-      <TouchableOpacity
-        key={item.name}
-        style={[styles.menuItem, isActive && styles.menuItemActive]}
+      <Pressable
+        key={item.route}
         onPress={() => onNavigate(item.route)}
-        activeOpacity={0.7}
         testID={`nav-${item.route}`}
         accessibilityRole="button"
-        accessibilityState={{ selected: isActive }}
+        accessibilityState={{ selected: active }}
         accessibilityLabel={item.label}
+        style={({ hovered }: any) => [
+          styles.item,
+          compact && styles.itemCompact,
+          hovered && !active && styles.itemHover,
+          active && styles.itemActive,
+        ]}
       >
-        <IconComponent
-          size={20}
-          color={isActive ? theme.colors.primary : 'rgba(255,255,255,0.75)'}
-        />
-        <Text style={[styles.menuLabel, isActive && styles.menuLabelActive]}>
-          {item.label}
-        </Text>
-        {badge > 0 && (
-          <View style={styles.navBadge}>
-            <Text style={styles.navBadgeText}>{badge > 9 ? '9+' : badge}</Text>
-          </View>
+        <View>
+          <Icon size={20} color={active ? '#FFFFFF' : theme.colors.sidebar.text} />
+          {compact && badge > 0 ? <View style={styles.dot} /> : null}
+        </View>
+        {compact ? (
+          <Text style={[styles.railLabel, active && styles.labelActive]} numberOfLines={1}>
+            {item.label}
+          </Text>
+        ) : (
+          <>
+            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
+              {item.label}
+            </Text>
+            {badge > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
+              </View>
+            ) : null}
+          </>
         )}
-      </TouchableOpacity>
+      </Pressable>
     );
   };
 
   return (
-    <View style={styles.sidebar}>
-      {/* Logo / Brand */}
-      <View style={styles.brandSection}>
-        <Text style={styles.brandText}>🔧 TradieConnect</Text>
-        <Text style={styles.roleText}>
-          {isTradie ? 'Tradie' : 'Customer'}
-        </Text>
-      </View>
-
-      {/* User Info */}
-      <View style={styles.userSection}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {user?.firstName?.charAt(0)?.toUpperCase() || 'U'}
-          </Text>
+    <View style={[styles.sidebar, compact && styles.sidebarCompact]}>
+      <View style={[styles.brand, compact && styles.brandCompact]}>
+        <View style={styles.logo}>
+          <Wrench size={18} color={theme.colors.primary} />
         </View>
-        <View style={styles.userInfo}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {user?.firstName || 'User'}
-          </Text>
-          {isTradie && (
-            <Text style={styles.walletText}>
-              💰 ${(user as any)?.walletBalance?.toFixed(2) || '0.00'}
-            </Text>
-          )}
-        </View>
+        {!compact && (
+          <View>
+            <Text style={styles.brandText}>TradieConnect</Text>
+            <Text style={styles.role}>{roleLabel}</Text>
+          </View>
+        )}
       </View>
 
-      {/* Primary Navigation */}
-      <View style={styles.menuSection}>
-        {primaryItems.map(renderItem)}
-      </View>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.menu} showsVerticalScrollIndicator={false}>
+        {primary.map(renderItem)}
+        {secondary.length > 0 && <View style={styles.divider} />}
+        {secondary.map(renderItem)}
+      </ScrollView>
 
-      {/* Divider */}
-      <View style={styles.divider} />
-
-      {/* Secondary Navigation */}
-      <View style={styles.menuSection}>
-        {secondaryItems.map(renderItem)}
-      </View>
-
-      {/* Logout at bottom */}
-      <View style={styles.bottomSection}>
-        <TouchableOpacity
-          style={styles.logoutButton}
+      <View style={[styles.footer, compact && styles.footerCompact]}>
+        {!compact && (
+          <View style={styles.user}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </View>
+            <View style={styles.userText}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Account'}
+              </Text>
+              {isTradie ? (
+                <Text style={styles.wallet} numberOfLines={1}>
+                  Wallet {formatCurrency((user as any)?.walletBalance || 0)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        )}
+        <Pressable
           onPress={logout}
-          activeOpacity={0.7}
           testID="nav-sign-out"
           accessibilityRole="button"
-          accessibilityLabel="Logout"
+          accessibilityLabel="Log out"
+          style={({ hovered }: any) => [styles.logout, compact && styles.itemCompact, hovered && styles.itemHover]}
         >
-          <LogOut size={20} color={theme.colors.error} />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+          <LogOut size={18} color="#FCA5A5" />
+          {compact ? <Text style={[styles.railLabel, styles.logoutText]}>Log out</Text> : <Text style={styles.logoutText}>Log out</Text>}
+        </Pressable>
       </View>
     </View>
   );
@@ -165,122 +120,167 @@ export default function WebSidebar({ activeRoute, onNavigate }: WebSidebarProps)
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 260,
-    backgroundColor: '#0A2E5A',
+    width: 248,
+    backgroundColor: theme.colors.sidebar.bg,
     paddingVertical: 20,
-    height: '100%',
   },
-  brandSection: {
+  sidebarCompact: {
+    width: 84,
+    paddingVertical: 16,
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     paddingHorizontal: 20,
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E4377',
+    marginBottom: 24,
+  },
+  brandCompact: {
+    justifyContent: 'center',
+    paddingHorizontal: 0,
+  },
+  logo: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#ffffff',
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
-  roleText: {
+  role: {
+    color: theme.colors.sidebar.text,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
-    marginTop: 4,
+    marginTop: 1,
   },
-  userSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E4377',
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#E0F2FE',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0A2E5A',
-  },
-  userInfo: {
-    marginLeft: 12,
+  scroll: {
     flex: 1,
   },
-  userName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#ffffff',
+  menu: {
+    paddingHorizontal: 12,
+    gap: 2,
   },
-  walletText: {
-    fontSize: 12,
-    color: '#8b8ba8',
-    marginTop: 2,
-  },
-  menuSection: {
-    paddingVertical: 8,
-  },
-  menuItem: {
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
-  },
-  menuItemActive: {
-    backgroundColor: '#E0F2FE',
-    borderLeftColor: '#E0F2FE',
-  },
-  menuLabel: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.75)',
-    marginLeft: 12,
-    flex: 1,
-  },
-  menuLabelActive: {
-    color: '#0A2E5A',
-    fontWeight: '600',
-  },
-  navBadge: {
-    backgroundColor: '#EF4444',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
   },
-  navBadgeText: {
+  itemCompact: {
+    flexDirection: 'column',
+    gap: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
+  },
+  itemHover: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  itemActive: {
+    backgroundColor: theme.colors.sidebar.accent,
+  },
+  label: {
+    flex: 1,
+    color: theme.colors.sidebar.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  railLabel: {
+    color: theme.colors.sidebar.text,
     fontSize: 11,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  labelActive: {
+    color: '#FFFFFF',
+  },
+  badge: {
+    minWidth: 22,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: theme.colors.primaryDark,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  dot: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.colors.accent,
   },
   divider: {
     height: 1,
-    backgroundColor: '#1E4377',
-    marginHorizontal: 20,
-    marginVertical: 8,
+    backgroundColor: theme.colors.sidebar.border,
+    marginVertical: 12,
+    marginHorizontal: 8,
   },
-  bottomSection: {
-    marginTop: 'auto',
-    paddingHorizontal: 20,
-    paddingTop: 16,
+  footer: {
     borderTopWidth: 1,
-    borderTopColor: '#1E4377',
+    borderTopColor: theme.colors.sidebar.border,
+    paddingTop: 16,
+    paddingHorizontal: 12,
+    gap: 8,
   },
-  logoutButton: {
+  footerCompact: {
+    paddingHorizontal: 8,
+  },
+  user: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    gap: 10,
+    paddingHorizontal: 8,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  userText: {
+    flex: 1,
+  },
+  userName: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  wallet: {
+    color: theme.colors.sidebar.text,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  logout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
   },
   logoutText: {
+    color: '#FCA5A5',
     fontSize: 14,
-    color: theme.colors.error,
-    marginLeft: 12,
+    fontWeight: '600',
   },
 });

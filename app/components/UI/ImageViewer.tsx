@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Image, Text, Modal, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Platform, Linking } from 'react-native';
+import { View, Image, Text, Modal, TouchableOpacity, StyleSheet, useWindowDimensions, ScrollView, Platform, Linking } from 'react-native';
 import { X, ChevronLeft, ChevronRight, Download } from 'lucide-react-native';
 import { ThumbnailImage } from './ThumbnailImage';
 
@@ -17,8 +17,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   initialIndex = 0
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const screenWidth = Dimensions.get('window').width;
-  const screenHeight = Dimensions.get('window').height;
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   useEffect(() => {
     setCurrentIndex(initialIndex);
