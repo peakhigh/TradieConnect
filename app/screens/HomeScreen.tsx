@@ -100,7 +100,7 @@ export default function HomeScreen() {
               <View style={styles.heroFacts}>
                 <Fact text="Free for customers" />
                 <Fact text="$10 credit for new tradies" />
-                <Fact text="Unlock fees refunded if you don't win" />
+                <Fact text="Unlock fees refunded if the job is cancelled or expires" />
               </View>
             </View>
             <View style={[styles.heroDemo, !isDesktop && { marginTop: 32 }]}>
@@ -145,7 +145,7 @@ export default function HomeScreen() {
               <Feature icon={MessageCircle} title="Chat in the app" text="Talk through the details and share photos with the tradie in one thread." />
               <Feature icon={Star} title="Real reviews" text="Only customers whose job was completed can review the tradie." />
               <Feature icon={BarChart3} title="Market insights" text="Tradies see demand and accepted job values by suburb and trade." />
-              <Feature icon={RotateCcw} title="Fair unlock fees" text="Tradies who don't win a job get their unlock fee refunded automatically." />
+              <Feature icon={RotateCcw} title="Fair unlock fees" text="Just $0.50 to unlock a job. If the customer cancels it or it expires, everyone who unlocked it gets the fee back automatically." />
               <Feature icon={Wallet} title="Simple wallet" text="Top up from $5, see every charge and refund in one list." />
             </Grid>
           </View>
@@ -169,7 +169,7 @@ export default function HomeScreen() {
                 title="Tradies"
                 price="$0.50"
                 note="per job unlocked"
-                items={['Browse every job free', '$10 credit when you sign up', 'Refund if you don\'t win the job', '5% commission only on completed jobs', 'Top up from $5']}
+                items={['Browse every job free', '$10 credit when you sign up', 'Refund if the job is cancelled or expires', '5% commission only on completed jobs', 'Top up from $5']}
                 cta="Start finding work"
                 onPress={() => start('tradie')}
               />

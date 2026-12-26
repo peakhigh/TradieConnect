@@ -14,6 +14,16 @@ TradieConnect is a two-sided marketplace connecting Australian customers with li
 | Customer cost | Free |
 | Commission rate | 5% |
 
+### Unlock refunds
+
+The $0.50 unlock buys an equal chance at the job, not a guaranteed result.
+
+- **Refunded** to every tradie who unlocked a job (except a hired one) only when that job is **cancelled**, **expires**, or the customer **closes their account** while the job is still open.
+- **Not refunded** when the customer hires someone else: losing quotes are the tradie's signal to adjust (see the tradie reports), not a cost the platform absorbs.
+- Only live jobs are affected: closing an account or cancelling never touches completed, cancelled or expired jobs.
+
+Implemented in `functions/src/modules/payments/refundUnlocks.ts` (called from `cancel.ts`, `expireStale.ts`, `deleteUserData.ts`).
+
 ## User Roles
 
 - **Customer** — posts service requests, receives quotes, accepts and rates tradies
