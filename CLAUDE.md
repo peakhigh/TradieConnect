@@ -58,7 +58,7 @@ npm run deploy:all         # Build web + everything
 - Project `tradie-mate-f852a`; web app at https://tradie-mate-f852a.web.app
 - Web SDK (`@firebase/…`) for the web bundle, `@react-native-firebase/…` for native builds.
 - Cloud Functions in `functions/src/` (TypeScript, Node 22, default region us-central1), modules: `admin`, `auth`, `chat`, `notifications`, `payments`, `reporting`, `requests`. Money and private-data operations go through callable functions only.
-- Emulator ports (`firebase.json`): Auth 9790, Functions 5401, Firestore 8480, Storage 9890, UI 4160, Hub 4440. They are offset so sibling projects can run emulators concurrently.
+- Emulator ports (`firebase.json`): Auth 9790, Functions 5401, Firestore 8480 (websocket 9750), Storage 9890, UI 4160, Hub 4440. Every sibling project has its own port block: see `../PORTS.md`. Never leave a port to a tool's default; the defaults belong to buildon.
 
 ### Environment
 - `.env.local` → development; `.env.e2e` → all emulators (E2E); both gitignored.

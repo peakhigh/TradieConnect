@@ -148,14 +148,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      // A brand-new account's profile is written by LoginScreen just after
+      // sign-in. The listener can report "exists" (the local write) and then
+      // replay its stale starting state ("missing") after the write is saved,
+      // which signed new users straight back out. Once this listener has seen
+      // the profile, a later "missing" is ignored; real sign-outs and deleted
+      // accounts arrive through onAuthStateChanged above.
+      let seenProfile = false;
       profileUnsub.current = onSnapshot(
         doc(db, 'users', fbUser.uid),
         (userDoc) => {
           if (userDoc.exists()) {
+            seenProfile = true;
             const userData = { id: fbUser.uid, ...userDoc.data() } as User;
             persistUser(userData);
             dispatch({ type: 'AUTH_IS_READY', payload: { user: userData, firebaseUser: fbUser } });
-          } else {
+          } else if (!seenProfile) {
             persistUser(null);
             dispatch({ type: 'AUTH_IS_READY', payload: { user: null, firebaseUser: fbUser } });
           }

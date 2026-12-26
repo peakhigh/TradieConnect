@@ -88,6 +88,7 @@ export default function InterestsStep({ formData, updateFormData, shouldValidate
         
         <View style={styles.postcodeInputRow}>
           <TextInput
+            testID="input-postcode-input"
             style={styles.postcodeInput}
             placeholder="Enter 4-digit postcode"
             value={newPostcode}
@@ -96,7 +97,7 @@ export default function InterestsStep({ formData, updateFormData, shouldValidate
             maxLength={4}
             onSubmitEditing={addPostcode}
           />
-          <TouchableOpacity style={styles.addButton} onPress={addPostcode}>
+          <TouchableOpacity testID="btn-add-postcode" accessibilityRole="button" style={styles.addButton} onPress={addPostcode}>
             <Text style={styles.addButtonText}>Add</Text>
           </TouchableOpacity>
         </View>

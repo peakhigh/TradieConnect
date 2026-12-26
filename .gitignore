@@ -125,3 +125,7 @@ e2e/test-results/
 
 # Firebase native client config (contains the API key; download with `firebase apps:sdkconfig`)
 GoogleService-Info.plist
+
+# Flow runner (local tab map + run reports)
+e2e/flows/.tabs.json
+e2e/flow-results/

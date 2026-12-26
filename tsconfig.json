@@ -6,5 +6,15 @@
     "paths": {
       "@/*": ["./*"]
     }
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "_buildon",
+    "_educator",
+    "_tripsNtrucks",
+    "functions",
+    "dist",
+    "web-build",
+    ".expo"
+  ]
 }

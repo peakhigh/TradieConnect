@@ -2,6 +2,9 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { theme } from '../../theme/theme';
 
+// Stable testID per option, e.g. "Sole Trader" -> option-sole-trader.
+const slug = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 interface RadioOption {
   value: string;
   label: string;
@@ -22,6 +25,9 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({ label, options, value, o
         {options.map((option) => (
           <TouchableOpacity
             key={option.value}
+            testID={`option-${slug(option.label)}`}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: value === option.value }}
             style={styles.option}
             onPress={() => onValueChange(option.value)}
           >

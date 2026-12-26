@@ -180,7 +180,7 @@ export default function AdminDashboard() {
                     <ActivityIndicator size="small" color={theme.colors.primary} />
                   ) : (
                     <>
-                      <TouchableOpacity style={[styles.actionPill, styles.approvePill]} onPress={() => approve(u.id, true)}>
+                      <TouchableOpacity testID={`btn-approve-${u.id}`} accessibilityRole="button" style={[styles.actionPill, styles.approvePill]} onPress={() => approve(u.id, true)}>
                         <CheckCircle2 size={14} color="#fff" />
                         <Text style={styles.approveText}>Approve</Text>
                       </TouchableOpacity>

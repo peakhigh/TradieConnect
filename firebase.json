@@ -45,7 +45,8 @@
       "port": 5401
     },
     "firestore": {
-      "port": 8480
+      "port": 8480,
+      "websocketPort": 9750
     },
     "storage": {
       "port": 9890
@@ -67,6 +68,15 @@
     "logging": {
       "port": 4540
     },
-    "singleProjectMode": true
+    "singleProjectMode": true,
+    "eventarc": {
+      "port": 9760
+    },
+    "tasks": {
+      "port": 9770
+    },
+    "pubsub": {
+      "port": 8485
+    }
   }
 }

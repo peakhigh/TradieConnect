@@ -9,10 +9,10 @@
     "web": "cp .env.local .env && expo start --web --port 8086",
     "emulators": "cd functions && npm run build && cd .. && firebase emulators:start --only functions",
     "emulators-all": "cd functions && npm run build && cd .. && firebase emulators:start --only functions,firestore,storage",
-    "start:prod": "expo start",
-    "android:prod": "expo start --android",
-    "ios:prod": "expo start --ios",
-    "web:prod": "expo start --web",
+    "start:prod": "expo start --port 8086",
+    "android:prod": "expo start --android --port 8086",
+    "ios:prod": "expo start --ios --port 8086",
+    "web:prod": "expo start --web --port 8086",
     "build:web": "expo export -p web",
     "deploy": "npm run build:web && firebase deploy --only hosting,functions",
     "deploy:functions": "firebase deploy --only functions",
@@ -39,7 +39,8 @@
     "e2e:web": "playwright test -c e2e/playwright.config.ts",
     "e2e:web:headed": "playwright test -c e2e/playwright.config.ts --headed",
     "e2e:mobile": "maestro test .maestro",
-    "e2e:data": "cp .env.e2e .env && tsx --test e2e/data/*.test.ts"
+    "e2e:data": "cp .env.e2e .env && tsx --test e2e/data/*.test.ts",
+    "flows": "tsx e2e/flows/run.ts"
   },
   "dependencies": {
     "@expo/config-plugins": "^56.0.8",

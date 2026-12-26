@@ -263,7 +263,10 @@ export default function TradieOnboardingScreen({
         },
         interestedSuburbs: onboardingData.interests.interestedSuburbs,
         interestedTrades: onboardingData.interests.interestedTrades,
-        onboardingCompleted: true,
+        // New sign-ups are finished by the success step's completeOnboarding
+        // call, which also credits the $10 bonus. Flipping the flag here made
+        // the navigator jump to the dashboard first, so the bonus never ran.
+        ...(isEditMode ? { onboardingCompleted: true } : {}),
         updatedAt: new Date(),
       };
 

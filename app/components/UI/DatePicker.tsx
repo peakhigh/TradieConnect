@@ -79,11 +79,16 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const days = getDaysInMonth(currentMonth);
   const monthYear = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
+  // Stable testIDs, e.g. "Expiry Date *" -> date-expiry-date-open / -next / -day-15.
+  const tid = `date-${(label || placeholder || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       
       <TouchableOpacity
+        testID={`${tid}-open`}
+        accessibilityRole="button"
         style={[styles.dateButton, error && styles.errorInput]}
         onPress={() => {
           if (value && !isNaN(value.getTime())) {
@@ -103,11 +108,11 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       {showPicker && (
         <View style={styles.pickerContainer}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={() => navigateMonth('prev')} style={styles.navButton}>
+            <TouchableOpacity testID={`${tid}-prev`} onPress={() => navigateMonth('prev')} style={styles.navButton}>
               <ChevronLeft size={20} color={theme.colors.primary} />
             </TouchableOpacity>
             <Text style={styles.monthYear}>{monthYear}</Text>
-            <TouchableOpacity onPress={() => navigateMonth('next')} style={styles.navButton}>
+            <TouchableOpacity testID={`${tid}-next`} onPress={() => navigateMonth('next')} style={styles.navButton}>
               <ChevronRight size={20} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
@@ -122,6 +127,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             {days.map((date, index) => (
               <TouchableOpacity
                 key={index}
+                testID={date ? `${tid}-day-${date.getDate()}` : undefined}
                 style={[
                   styles.dayButton,
                   !date && styles.emptyDay,

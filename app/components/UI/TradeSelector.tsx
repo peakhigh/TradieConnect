@@ -3,6 +3,9 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView 
 import { theme } from '../../theme/theme';
 import { COMMON_TRADES, ALL_TRADES } from '../../config/trades';
 
+// Stable testID per trade chip, e.g. "Electrical" -> chip-trade-electrical.
+const slug = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 
 interface TradeSelectorProps {
   selectedTrades: string[];
@@ -36,6 +39,9 @@ export const TradeSelector: React.FC<TradeSelectorProps> = ({ selectedTrades, on
           return (
             <TouchableOpacity
               key={trade}
+              testID={`chip-trade-${slug(trade)}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isSelected }}
               style={[styles.tradeButton, isSelected && styles.tradeButtonSelected]}
               onPress={() => toggleTrade(trade)}
             >
