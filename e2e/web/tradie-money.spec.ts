@@ -25,10 +25,8 @@ test.describe('T - tradie money loop', () => {
     // TouchableOpacity (no testID yet) — we pick one by its visible $ label.
     await page.getByTestId(testids.button('Recharge Wallet')).click();
     await page.getByText(/^\$20(\.00)?$/).first().click().catch(() => {});
-    // Confirm button inside the modal (title may be "Recharge"/"Confirm").
-    await page.getByTestId(testids.button('Recharge')).click().catch(async () => {
-      await page.getByTestId(testids.button('Confirm')).click().catch(() => {});
-    });
+    // Confirm button inside the modal is labelled with the amount ("Recharge $20").
+    await page.getByTestId(testids.button('Confirm Recharge')).click();
 
     // DATA: a new recharge (positive) transaction for the tradie.
     await expect

@@ -4,7 +4,7 @@
  * Prereqs: emulators + seeded + web served with .env.e2e.
  */
 import { test, expect } from '@playwright/test';
-import { loginWithPhone, goto } from './helpers';
+import { loginWithPhone, goto, navItem } from './helpers';
 import { testids } from '../support/testids';
 import { USERS } from '../support/fixtures';
 import { serviceRequestsForCustomer } from '../support/seed';
@@ -15,7 +15,7 @@ test.describe('C - customer', () => {
     const before = (await serviceRequestsForCustomer(USERS.customer.uid)).length;
 
     await loginWithPhone(page, USERS.customer.phone);
-    await expect(page.getByTestId(testids.tab('Dashboard'))).toBeVisible({ timeout: 20_000 });
+    await expect(navItem(page, 'Dashboard')).toBeVisible({ timeout: 20_000 });
 
     // Navigate to Post Request (real URL route).
     await goto(page, '/post-request');
@@ -46,7 +46,8 @@ test.describe('C - customer', () => {
     await loginWithPhone(page, USERS.customer.phone);
     await goto(page, '/history');
     // The seeded customer has many requests; expect at least one row/card.
-    await expect(page.getByText(/plumbing|electrical|leak|quote|request/i).first())
+    // visible: other tabs stay mounted (hidden) in the app shell.
+    await expect(page.getByText(/plumbing|electrical|leak|quote|request/i).filter({ visible: true }).first())
       .toBeVisible({ timeout: 15_000 });
   });
 });

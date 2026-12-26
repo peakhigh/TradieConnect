@@ -250,10 +250,10 @@ export default function WalletScreen() {
             {rechargeError && <Text style={styles.errorText}>{rechargeError}</Text>}
 
             <View style={styles.modalButtonRow}>
-              <TouchableOpacity style={styles.modalGoBackBtn} onPress={() => setShowRechargeModal(false)} disabled={recharging}>
+              <TouchableOpacity testID="btn-cancel-recharge" accessibilityRole="button" style={styles.modalGoBackBtn} onPress={() => setShowRechargeModal(false)} disabled={recharging}>
                 <Text style={styles.modalGoBackBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalConfirmBtn, recharging && { opacity: 0.6 }]} onPress={handleRecharge} disabled={recharging}>
+              <TouchableOpacity testID="btn-confirm-recharge" accessibilityRole="button" style={[styles.modalConfirmBtn, recharging && { opacity: 0.6 }]} onPress={handleRecharge} disabled={recharging}>
                 {recharging ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (

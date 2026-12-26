@@ -1,11 +1,10 @@
 /**
- * Phase 3 — Auth (web). Paths A1, A4. Phone-OTP via the Auth emulator's fixed
- * test code. DATA half asserted via firebase-admin.
- * Prereqs: emulators + seeded + web served with .env.e2e; Auth-emulator test
- * numbers configured (see e2e/README.md).
+ * Phase 3 — Auth (web). Paths A1, A4. Phone-OTP uses the code the Auth
+ * emulator issues (read from its REST API). DATA half asserted via firebase-admin.
+ * Prereqs: emulators + seeded + web served with .env.e2e.
  */
 import { test, expect } from '@playwright/test';
-import { loginWithPhone } from './helpers';
+import { loginWithPhone, navItem } from './helpers';
 import { testids } from '../support/testids';
 import { USERS } from '../support/fixtures';
 import { assertAuthUserByPhone, assertDocExists } from '../support/assertData';
@@ -22,7 +21,7 @@ test.describe('A - auth (phone OTP)', () => {
     await loginWithPhone(page, USERS.customer.phone);
 
     // Customer shell: the dashboard tab is present, login control gone.
-    await expect(page.getByTestId(testids.tab('Dashboard'))).toBeVisible({ timeout: 20_000 });
+    await expect(navItem(page, 'Dashboard')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId(testids.button('Send OTP'))).toHaveCount(0);
   });
 

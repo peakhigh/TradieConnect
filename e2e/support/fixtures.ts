@@ -6,14 +6,13 @@
  *   1. npm run e2e:emulators   (leave running)
  *   2. npm run e2e:seed        (Firestore docs via Admin SDK)
  *
- * Phone-OTP: the Auth emulator is configured with test phone numbers mapped to a
- * fixed code. Configure these on the emulator (see e2e/README.md) so specs can
- * complete the OTP step deterministically.
+ * Phone-OTP: the Auth emulator issues a random code per request and never sends
+ * an SMS; e2e/web/helpers.ts reads it from the emulator's verificationCodes API.
  */
-export const E2E_OTP = '123456'; // fixed test code configured on the Auth emulator
 
 export const USERS = {
   customer: { uid: 'L4uj8MTCfhWhoMpWWwj8y6LzcZs2', phone: '0405724199', e164: '+61405724199', userType: 'customer' },
+  lightCustomer: { uid: 'customer_light_001', phone: '0405700001', e164: '+61405700001', userType: 'customer' },
   tradie: { uid: 'tradie_test_001', phone: '0405726599', e164: '+61405726599', userType: 'tradie' },
 } as const;
 
