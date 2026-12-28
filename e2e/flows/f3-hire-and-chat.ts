@@ -55,7 +55,7 @@ export const f3: Flow = {
     {
       name: 'Tradie sees the hire',
       actor: 'tradie',
-      describe: 'My jobs → Completed Jobs → Show contact details → the customer’s address appears.',
+      describe: 'My jobs → Won → the customer’s address shows straight away.',
       run: async ({ actors, vars }) => {
         const t = actors.tradie;
         await eventually(async () => {
@@ -63,9 +63,8 @@ export const f3: Flow = {
           return n.length > 0;
         }, 'tradie notified of the hire');
         await t.goto('/tradie/history');
-        await t.tap('tab-my-completed');
+        await t.tap('tab-my-won');
         await t.waitFor(`my-quote-${vars.quoteId}`, 20_000);
-        await t.tap(`btn-show-contact-${vars.quoteId}`);
         await t.see('Flow Street', 20_000);
         return 'notified; address visible in My jobs';
       },

@@ -18,6 +18,8 @@ import { FileUpload, FileList, UploadedFile, FileUploadHandle, StagedFile } from
 import { TradeSelector } from '../../components/UI/TradeSelector';
 import { AudioPlayer } from '../../components/UI/AudioPlayer';
 import { secureLog, secureError } from '../../utils/logger';
+import { AddressChips } from '../../components/customer/addresses/AddressChips';
+import { getSavedAddresses } from '../../components/customer/addresses/savedAddresses';
 
 // --- Constants ---
 
@@ -76,6 +78,15 @@ export default function PostRequestScreen() {
 
   const formData = watch();
 
+  // Saved addresses that carry a postcode: one tap fills the job's postcode.
+  const addressChoices = getSavedAddresses(user).filter((a) => !!a.postcode);
+
+  // The home postcode can arrive after this screen first mounted (profile
+  // listener, welcome screen); fill it in if the field is still empty.
+  useEffect(() => {
+    if (!isEditMode && user?.postcode && !formData.postcode) setValue('postcode', user.postcode);
+  }, [user?.postcode]);
+
   // Total file count (existing + staged)
   const totalFileCount = existingFiles.length + stagedFiles.length;
 
@@ -118,6 +129,13 @@ export default function PostRequestScreen() {
     }
   }, [navigation]);
   
+  // A quick-start from the dashboard ("What do you need done?") picks the trade.
+  const presetTrade = navigation.routeParams?.trade as string | undefined;
+  // Declared after the reset above so it wins on first mount.
+  useEffect(() => {
+    if (presetTrade && !isEditMode) setSelectedTrades([presetTrade]);
+  }, [presetTrade, isEditMode]);
+
   // --- Load Edit Data ---
 
   const loadRequestData = async (requestId: string) => {
@@ -486,6 +504,19 @@ export default function PostRequestScreen() {
             )}
           />
           {errors.postcode && <Text style={styles.errorText}>{errors.postcode}</Text>}
+          {addressChoices.length > 0 ? (
+            <AddressChips
+              addresses={addressChoices}
+              selectedId={addressChoices.find((a) => a.postcode === formData.postcode)?.id}
+              onPick={(a) => {
+                setValue('postcode', a.postcode || '');
+                if (errors.postcode) setErrors(prev => ({ ...prev, postcode: '' }));
+              }}
+              testIDPrefix="chip-job-address"
+              detail="postcode"
+              style={styles.addressChips}
+            />
+          ) : null}
         </View>
 
         {/* Urgency Level */}
@@ -687,6 +718,7 @@ const styles = StyleSheet.create({
     borderColor: '#dc2626',
     borderWidth: 1,
   },
+  addressChips: { marginTop: 10 },
   errorText: {
     color: '#dc2626',
     fontSize: 12,

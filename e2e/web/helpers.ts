@@ -51,8 +51,14 @@ export async function loginWithPhone(page: Page, phone: string, otp?: string): P
   const code = otp ?? (await waitForOtp(phone, seen));
   const codeInput = page.getByTestId(testids.inputField('Verification Code'));
   await expect(codeInput).toBeVisible({ timeout: 15_000 });
-  await dismissAlert(page);
-  await codeInput.fill(code);
+  // The "OTP sent" alert (or a re-render) can clear the field just after it is
+  // filled, so refill until the code is really in the box.
+  await expect(async () => {
+    await dismissAlert(page);
+    if ((await codeInput.inputValue()) !== code) await codeInput.fill(code);
+    await page.waitForTimeout(150);
+    await expect(codeInput).toHaveValue(code, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await page.getByTestId(testids.button('Verify & Login')).click();
   // With the real code, wait until the app has signed in and left /login, so
   // a following goto() doesn't race the auth state.

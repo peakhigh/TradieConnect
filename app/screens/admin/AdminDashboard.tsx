@@ -1,12 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
-import { db, collection, getDocs, query, where, orderBy, limit } from '../../services/firebase';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { db, collection, getDocs, query, where, limit } from '../../services/firebase';
 import { runCloudFunction } from '../../services/cloudFunctions';
 import { useAuth } from '../../context/AuthContext';
 import { theme } from '../../theme/theme';
-import { formatCurrency, timestampToReadable } from '../../utils/helpers';
-import { Users, Wallet, CheckCircle2, XCircle, ShieldOff, ShieldCheck, RefreshCw, LogOut } from 'lucide-react-native';
+import { formatCurrency } from '../../utils/helpers';
+import {
+  Users, UserRound, HardHat, Clock, Wallet, Unlock, Percent, CircleDollarSign,
+  CheckCircle2, RefreshCw, LogOut, LayoutDashboard, Receipt, Activity,
+} from 'lucide-react-native';
 import { useAlert } from '../../components/UI/AlertProvider';
+import { Page, PageHeader, Grid, StatTile, Section, Card } from '../../components/layout';
+import { useResponsive } from '../../hooks/useResponsive';
+import { AdminTabs, AdminTab } from '../../components/admin/AdminTabs';
+import AdminUsersPanel from './AdminUsersPanel';
+import AdminMoneyPanel from './AdminMoneyPanel';
+import AdminActivityPanel from './AdminActivityPanel';
 
 interface AdminStats {
   totalUsers: number;
@@ -19,14 +28,13 @@ interface AdminStats {
   totalUnlocks: number;
 }
 
-interface UserRow {
+interface PendingTradie {
   id: string;
   displayName: string;
-  userType: string;
-  status?: string;
-  isApproved?: boolean;
-  walletBalance?: number;
+  businessName?: string;
 }
+
+type TabKey = 'overview' | 'users' | 'money' | 'activity';
 
 const ZERO: AdminStats = {
   totalUsers: 0, totalCustomers: 0, totalTradies: 0, pendingApprovals: 0,
@@ -36,39 +44,38 @@ const ZERO: AdminStats = {
 export default function AdminDashboard() {
   const { signOut } = useAuth();
   const { showAlert } = useAlert();
+  const { isDesktop } = useResponsive();
+  const [tab, setTab] = useState<TabKey>('overview');
   const [stats, setStats] = useState<AdminStats>(ZERO);
-  const [pending, setPending] = useState<UserRow[]>([]);
-  const [recentUsers, setRecentUsers] = useState<UserRow[]>([]);
+  const [pending, setPending] = useState<PendingTradie[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Bumped by refresh: each tab reloads its own list.
+  const [reloadKey, setReloadKey] = useState(0);
+  // Money tab limited to one user's wallet (opened from the Users tab).
+  const [walletUser, setWalletUser] = useState<{ id: string; name: string } | null>(null);
 
-  const mapUser = (d: any): UserRow => {
-    const u = d.data();
-    return {
-      id: d.id,
-      displayName: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Unknown',
-      userType: u.userType || 'customer',
-      status: u.status || 'active',
-      isApproved: u.isApproved,
-      walletBalance: u.walletBalance,
-    };
-  };
-
-  const load = useCallback(async () => {
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      // Real platform stats (server-side, admin-checked), pending tradie
-      // approvals and recent users, loaded in parallel.
-      const [s, pendingSnap, recentSnap] = await Promise.all([
+      // Platform totals (server-side, admin-checked) and tradies awaiting approval.
+      const [s, pendingSnap] = await Promise.all([
         runCloudFunction<AdminStats>('getAdminStats', {}),
         getDocs(
           query(collection(db, 'users'), where('userType', '==', 'tradie'), where('isApproved', '==', false), limit(25))
         ),
-        getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(20))),
       ]);
       setStats({ ...ZERO, ...s });
-      setPending(pendingSnap.docs.map(mapUser));
-      setRecentUsers(recentSnap.docs.map(mapUser));
+      setPending(
+        pendingSnap.docs.map((d: any) => {
+          const u = d.data();
+          return {
+            id: d.id,
+            displayName: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Unknown',
+            businessName: u.businessName,
+          };
+        })
+      );
     } catch (e: any) {
       showAlert('Error', e?.message || 'Failed to load admin data', undefined, { tone: 'destructive' });
     } finally {
@@ -76,13 +83,18 @@ export default function AdminDashboard() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadOverview(); }, [loadOverview]);
 
-  const approve = async (userId: string, approved: boolean) => {
+  const refresh = () => {
+    loadOverview();
+    setReloadKey((k) => k + 1);
+  };
+
+  const approve = async (userId: string) => {
     setBusyId(userId);
     try {
-      await runCloudFunction('adminSetTradieApproval', { userId, approved });
-      await load();
+      await runCloudFunction('adminSetTradieApproval', { userId, approved: true });
+      await loadOverview();
     } catch (e: any) {
       showAlert('Error', e?.message || 'Action failed', undefined, { tone: 'destructive' });
     } finally {
@@ -90,189 +102,155 @@ export default function AdminDashboard() {
     }
   };
 
-  const setStatus = async (userId: string, status: 'active' | 'suspended') => {
-    setBusyId(userId);
-    try {
-      await runCloudFunction('adminSetUserStatus', { userId, status });
-      await load();
-    } catch (e: any) {
-      showAlert('Error', e?.message || 'Action failed', undefined, { tone: 'destructive' });
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const tabs: AdminTab<TabKey>[] = [
+    { key: 'overview', label: 'Overview', icon: LayoutDashboard, count: stats.pendingApprovals || undefined },
+    { key: 'users', label: 'Users', icon: Users },
+    { key: 'money', label: 'Money', icon: Receipt },
+    { key: 'activity', label: 'Activity', icon: Activity },
+  ];
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Admin Dashboard</Text>
-          <Text style={styles.subtitle}>Manage users and monitor the platform</Text>
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.iconBtn} onPress={load}>
-            <RefreshCw size={18} color={theme.colors.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={signOut}>
-            <LogOut size={18} color={theme.colors.error} />
-          </TouchableOpacity>
-        </View>
-      </View>
+  const avgUnlock = stats.totalUnlocks > 0 ? stats.unlockRevenue / stats.totalUnlocks : 0;
 
-      {loading ? (
-        <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 40 }} />
+  const approvals = (
+    <Section title="Tradies awaiting approval" count={stats.pendingApprovals}>
+      {pending.length === 0 ? (
+        <Card padding={16}>
+          <Text style={styles.empty}>No tradies awaiting approval.</Text>
+        </Card>
       ) : (
-        <>
-          {/* Stats grid */}
-          <View style={styles.statsGrid}>
-            <StatBox label="Total Users" value={stats.totalUsers} color={theme.colors.primary} />
-            <StatBox label="Customers" value={stats.totalCustomers} color="#2563eb" />
-            <StatBox label="Tradies" value={stats.totalTradies} color="#059669" />
-            <StatBox label="Pending Approvals" value={stats.pendingApprovals} color="#d97706" />
-          </View>
-
-          {/* Financials */}
-          <Text style={styles.sectionTitle}>Financial Overview</Text>
-          <View style={styles.card}>
-            <View style={styles.finRow}>
-              <View style={styles.finItem}>
-                <Wallet size={16} color={theme.colors.success} />
-                <Text style={styles.finLabel}>Unlock Revenue</Text>
-                <Text style={[styles.finValue, { color: theme.colors.success }]}>{formatCurrency(stats.unlockRevenue)}</Text>
+        <Card padding={0} style={styles.clip}>
+          {pending.map((u, i) => (
+            <View key={u.id} style={[styles.pendingRow, i > 0 && styles.rowDivider]}>
+              <View style={styles.pendingText}>
+                <Text style={styles.pendingName} numberOfLines={1}>{u.displayName}</Text>
+                <Text style={styles.pendingMeta} numberOfLines={1}>{u.businessName || 'Tradie'}</Text>
               </View>
-              <View style={styles.finItem}>
-                <Wallet size={16} color={theme.colors.success} />
-                <Text style={styles.finLabel}>Commission</Text>
-                <Text style={[styles.finValue, { color: theme.colors.success }]}>{formatCurrency(stats.commissionRevenue)}</Text>
-              </View>
-              <View style={styles.finItem}>
-                <Wallet size={16} color={theme.colors.success} />
-                <Text style={styles.finLabel}>Total Revenue</Text>
-                <Text style={[styles.finValue, { color: theme.colors.success }]}>{formatCurrency(stats.totalRevenue)}</Text>
-              </View>
-              <View style={styles.finItem}>
-                <Users size={16} color={theme.colors.primary} />
-                <Text style={styles.finLabel}>Total Unlocks</Text>
-                <Text style={styles.finValue}>{stats.totalUnlocks}</Text>
-              </View>
-              <View style={styles.finItem}>
-                <Text style={styles.finLabel}>Avg / Unlock</Text>
-                <Text style={styles.finValue}>
-                  {formatCurrency(stats.totalUnlocks > 0 ? stats.unlockRevenue / stats.totalUnlocks : 0)}
-                </Text>
-              </View>
+              {busyId === u.id ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              ) : (
+                <Pressable
+                  testID={`btn-approve-${u.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Approve ${u.displayName}`}
+                  style={({ hovered }: any) => [styles.approveBtn, hovered && styles.approveBtnHover]}
+                  onPress={() => approve(u.id)}
+                >
+                  <CheckCircle2 size={14} color="#fff" />
+                  <Text style={styles.approveText}>Approve</Text>
+                </Pressable>
+              )}
             </View>
-          </View>
-
-          {/* Pending approvals */}
-          <Text style={styles.sectionTitle}>Pending Tradie Approvals ({stats.pendingApprovals})</Text>
-          {pending.length === 0 ? (
-            <Text style={styles.empty}>No tradies awaiting approval.</Text>
-          ) : (
-            pending.map((u) => (
-              <View key={u.id} style={styles.userRow}>
-                <View style={styles.userInfo}>
-                  <Text style={styles.userName}>{u.displayName}</Text>
-                  <Text style={styles.userMeta}>Tradie • awaiting approval</Text>
-                </View>
-                <View style={styles.rowActions}>
-                  {busyId === u.id ? (
-                    <ActivityIndicator size="small" color={theme.colors.primary} />
-                  ) : (
-                    <>
-                      <TouchableOpacity testID={`btn-approve-${u.id}`} accessibilityRole="button" style={[styles.actionPill, styles.approvePill]} onPress={() => approve(u.id, true)}>
-                        <CheckCircle2 size={14} color="#fff" />
-                        <Text style={styles.approveText}>Approve</Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
-                </View>
-              </View>
-            ))
-          )}
-
-          {/* Recent users + management */}
-          <Text style={styles.sectionTitle}>Users</Text>
-          {recentUsers.map((u) => {
-            const suspended = u.status === 'suspended';
-            return (
-              <View key={u.id} style={styles.userRow}>
-                <View style={styles.userInfo}>
-                  <Text style={styles.userName}>{u.displayName}</Text>
-                  <Text style={styles.userMeta}>
-                    {u.userType}{u.userType === 'tradie' && u.walletBalance != null ? ` • ${formatCurrency(u.walletBalance)}` : ''}
-                    {suspended ? ' • suspended' : ''}
-                  </Text>
-                </View>
-                <View style={styles.rowActions}>
-                  {busyId === u.id ? (
-                    <ActivityIndicator size="small" color={theme.colors.primary} />
-                  ) : u.userType === 'admin' ? null : suspended ? (
-                    <TouchableOpacity style={[styles.actionPill, styles.activatePill]} onPress={() => setStatus(u.id, 'active')}>
-                      <ShieldCheck size={14} color={theme.colors.success} />
-                      <Text style={[styles.actionPillText, { color: theme.colors.success }]}>Reactivate</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <TouchableOpacity style={[styles.actionPill, styles.suspendPill]} onPress={() => setStatus(u.id, 'suspended')}>
-                      <ShieldOff size={14} color={theme.colors.error} />
-                      <Text style={[styles.actionPillText, { color: theme.colors.error }]}>Suspend</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-        </>
+          ))}
+        </Card>
       )}
-      <View style={{ height: 32 }} />
-    </ScrollView>
+    </Section>
   );
-}
 
-function StatBox({ label, value, color }: { label: string; value: number; color: string }) {
+  const latestActivity = (
+    <Section title="Latest activity" actionLabel="See all" onAction={() => setTab('activity')}>
+      <AdminActivityPanel reloadKey={reloadKey} pageSize={8} preview />
+    </Section>
+  );
+
   return (
-    <View style={styles.statBox}>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    <Page refreshing={loading} onRefresh={refresh} testID="admin-dashboard">
+      <PageHeader
+        eyebrow="Admin"
+        title="Platform"
+        subtitle="Approve tradies, manage users and follow the money"
+        actions={
+          <View style={styles.headerActions}>
+            <Pressable testID="btn-admin-refresh" accessibilityRole="button" accessibilityLabel="Refresh" style={styles.iconBtn} onPress={refresh}>
+              <RefreshCw size={18} color={theme.colors.primary} />
+            </Pressable>
+            <Pressable testID="btn-admin-sign-out" accessibilityRole="button" accessibilityLabel="Sign out" style={styles.iconBtn} onPress={signOut}>
+              <LogOut size={18} color={theme.colors.error} />
+            </Pressable>
+          </View>
+        }
+      />
+
+      <AdminTabs tabs={tabs} active={tab} onChange={setTab} />
+
+      {tab === 'overview' ? (
+        loading && stats === ZERO ? (
+          <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
+        ) : (
+          <>
+            <Grid columns={{ phone: 2, desktop: 4 }} gap={12} style={styles.grid}>
+              <StatTile label="Users" value={stats.totalUsers} icon={Users} tone="brand" onPress={() => setTab('users')} testID="stat-admin-users" />
+              <StatTile label="Customers" value={stats.totalCustomers} icon={UserRound} tone="info" />
+              <StatTile label="Tradies" value={stats.totalTradies} icon={HardHat} tone="success" />
+              <StatTile label="Awaiting approval" value={stats.pendingApprovals} icon={Clock} tone="warning" />
+            </Grid>
+            <Grid columns={{ phone: 2, desktop: 4 }} gap={12} style={styles.gridLast}>
+              <StatTile label="Total revenue" value={formatCurrency(stats.totalRevenue)} icon={CircleDollarSign} tone="success" onPress={() => setTab('money')} testID="stat-admin-revenue" />
+              <StatTile label="Unlock revenue" value={formatCurrency(stats.unlockRevenue)} icon={Wallet} tone="success" hint={`${formatCurrency(avgUnlock)} per unlock`} />
+              <StatTile label="Commission" value={formatCurrency(stats.commissionRevenue)} icon={Percent} tone="success" />
+              <StatTile label="Unlocks" value={stats.totalUnlocks} icon={Unlock} tone="accent" />
+            </Grid>
+
+            {isDesktop ? (
+              <View style={styles.columns}>
+                <View style={styles.mainCol}>{approvals}</View>
+                <View style={styles.sideCol}>{latestActivity}</View>
+              </View>
+            ) : (
+              <>
+                {approvals}
+                {latestActivity}
+              </>
+            )}
+          </>
+        )
+      ) : null}
+
+      {tab === 'users' ? (
+        <AdminUsersPanel
+          reloadKey={reloadKey}
+          onChanged={loadOverview}
+          onShowTransactions={(u) => {
+            setWalletUser({ id: u.id, name: u.name });
+            setTab('money');
+          }}
+        />
+      ) : null}
+
+      {tab === 'money' ? (
+        <AdminMoneyPanel reloadKey={reloadKey} user={walletUser} onClearUser={() => setWalletUser(null)} />
+      ) : null}
+
+      {tab === 'activity' ? <AdminActivityPanel reloadKey={reloadKey} /> : null}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
-  title: { fontSize: Platform.OS === 'web' ? 26 : 22, fontWeight: '700', color: theme.colors.text.primary },
-  subtitle: { fontSize: 14, color: theme.colors.text.secondary, marginTop: 2 },
   headerActions: { flexDirection: 'row', gap: 8 },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border.light, justifyContent: 'center', alignItems: 'center' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 },
-  statBox: {
-    flexGrow: 1, flexBasis: '47%', backgroundColor: theme.colors.surface, borderRadius: 12,
-    padding: 16, borderWidth: 1, borderColor: theme.colors.border.light,
+  iconBtn: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surface,
+    borderWidth: 1, borderColor: theme.colors.border.light, justifyContent: 'center', alignItems: 'center',
   },
-  statValue: { fontSize: 26, fontWeight: '700' },
-  statLabel: { fontSize: 13, color: theme.colors.text.secondary, marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.text.primary, marginTop: 8, marginBottom: 12 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border.light, marginBottom: 12 },
-  finRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  finItem: { flexGrow: 1, flexBasis: '28%' },
-  finLabel: { fontSize: 12, color: theme.colors.text.secondary, marginTop: 4 },
-  finValue: { fontSize: 18, fontWeight: '700', color: theme.colors.text.primary, marginTop: 2 },
-  empty: { fontSize: 13, color: theme.colors.text.tertiary, marginBottom: 12 },
-  userRow: {
+  loader: { marginTop: 40 },
+  grid: { marginBottom: 12 },
+  gridLast: { marginBottom: 28 },
+  columns: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  mainCol: { flex: 3, minWidth: 0 },
+  sideCol: { flex: 2, minWidth: 0 },
+  clip: { overflow: 'hidden' },
+  empty: { fontSize: 14, color: theme.colors.text.tertiary },
+  pendingRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface, borderRadius: 10, padding: 14, marginBottom: 8,
-    borderWidth: 1, borderColor: theme.colors.border.light,
+    gap: 12, paddingHorizontal: 16, paddingVertical: 14,
   },
-  userInfo: { flex: 1, marginRight: 8 },
-  userName: { fontSize: 15, fontWeight: '600', color: theme.colors.text.primary },
-  userMeta: { fontSize: 12, color: theme.colors.text.secondary, marginTop: 2, textTransform: 'capitalize' },
-  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  actionPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
-  approvePill: { backgroundColor: theme.colors.success, borderColor: theme.colors.success },
+  rowDivider: { borderTopWidth: 1, borderTopColor: theme.colors.border.light },
+  pendingText: { flex: 1, minWidth: 0 },
+  pendingName: { fontSize: 15, fontWeight: '600', color: theme.colors.text.primary },
+  pendingMeta: { fontSize: 13, color: theme.colors.text.secondary, marginTop: 2 },
+  approveBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 8, backgroundColor: theme.colors.success,
+  },
+  approveBtnHover: { backgroundColor: '#047857' },
   approveText: { fontSize: 13, fontWeight: '600', color: '#fff' },
-  activatePill: { borderColor: theme.colors.success, backgroundColor: theme.colors.surface },
-  suspendPill: { borderColor: theme.colors.error, backgroundColor: theme.colors.surface },
-  actionPillText: { fontSize: 13, fontWeight: '600' },
 });

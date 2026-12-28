@@ -7,7 +7,9 @@ import { TradeSelector } from '../../components/UI/TradeSelector';
 import { useAuth } from '../../context/AuthContext';
 import { useSave } from '../../hooks/useSave';
 import { theme } from '../../theme/theme';
-import { Star, Briefcase, Settings, HelpCircle, X } from 'lucide-react-native';
+import { Star, Briefcase, Settings, HelpCircle, X, Eye } from 'lucide-react-native';
+import { DatePicker } from '../../components/UI/DatePicker';
+import { TradiePublicPreview } from '../../components/tradie/TradiePublicPreview';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { useAlert } from '../../components/UI/AlertProvider';
 import { ReviewsList } from '../../components/UI/ReviewsList';
@@ -21,10 +23,9 @@ export default function TradieProfileScreen() {
   const { showAlert } = useAlert();
   const { updateDocument, loading: saving } = useSave('users');
   const [editing, setEditing] = useState(false);
-  const [formData, setFormData] = useState({
-    businessName: (user as any)?.businessName || '',
-    licenceNumber: (user as any)?.licenceDetails?.licenceNumber || (user as any)?.licenseNumber || '',
-  });
+  const [formData, setFormData] = useState(() => initialForm(user));
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
   const [editTrades, setEditTrades] = useState<string[]>(
     (user as any)?.interestedTrades || (user as any)?.trades || []
   );
@@ -84,11 +85,26 @@ export default function TradieProfileScreen() {
   const handleSave = async () => {
     if (!user) return;
     try {
+      const abn = formData.abn.replace(/\s+/g, '');
+      if (abn && !/^\d{11}$/.test(abn)) {
+        setFormError('An ABN has 11 digits.');
+        return;
+      }
+      setFormError(null);
+      const expiry = formData.insuranceExpiry && !isNaN(formData.insuranceExpiry.getTime()) ? formData.insuranceExpiry : null;
       const updates = {
         businessName: formData.businessName,
+        abn,
         licenceDetails: {
           ...((user as any)?.licenceDetails || {}),
           licenceNumber: formData.licenceNumber,
+        },
+        insuranceDetails: {
+          ...((user as any)?.insuranceDetails || {}),
+          policyNumber: formData.policyNumber.trim(),
+          policyHolderName: formData.policyHolderName.trim(),
+          liabilityLimit: formData.liabilityLimit.trim(),
+          ...(expiry ? { expiryDate: expiry } : {}),
         },
         interestedTrades: editTrades,
         interestedSuburbs: editSuburbs,
@@ -158,6 +174,15 @@ export default function TradieProfileScreen() {
                 <ReliabilityBadges badges={badges} />
               </View>
             )}
+            <SimpleButton
+              title="Preview as customers see it"
+              testID="btn-preview-profile"
+              variant="outline"
+              size="small"
+              leftIcon={<Eye size={16} color={theme.colors.primary} />}
+              onPress={() => setShowPreview(true)}
+              style={styles.previewButton}
+            />
           </View>
 
           {/* Editable Fields */}
@@ -171,10 +196,43 @@ export default function TradieProfileScreen() {
                 onChangeText={(value: string) => setFormData(prev => ({ ...prev, businessName: value }))}
               />
               <Input
+                label="ABN"
+                value={formData.abn}
+                keyboardType="number-pad"
+                placeholder="11 digits"
+                onChangeText={(value: string) => setFormData(prev => ({ ...prev, abn: value }))}
+              />
+              <Input
                 label="Licence Number"
                 value={formData.licenceNumber}
                 onChangeText={(value: string) => setFormData(prev => ({ ...prev, licenceNumber: value }))}
               />
+
+              <Text style={styles.editGroup}>Insurance</Text>
+              <Input
+                label="Policy Number"
+                value={formData.policyNumber}
+                onChangeText={(value: string) => setFormData(prev => ({ ...prev, policyNumber: value }))}
+              />
+              <Input
+                label="Policy Holder"
+                value={formData.policyHolderName}
+                onChangeText={(value: string) => setFormData(prev => ({ ...prev, policyHolderName: value }))}
+              />
+              <DatePicker
+                label="Insurance Expiry Date"
+                value={formData.insuranceExpiry}
+                onDateChange={(d) => setFormData(prev => ({ ...prev, insuranceExpiry: d }))}
+                placeholder="Select expiry date"
+                popoverStyle={styles.datePopover}
+              />
+              <Input
+                label="Liability Limit"
+                value={formData.liabilityLimit}
+                placeholder="e.g. 5000000"
+                onChangeText={(value: string) => setFormData(prev => ({ ...prev, liabilityLimit: value }))}
+              />
+              {formError ? <Text style={styles.formError} testID="profile-form-error">{formError}</Text> : null}
 
               <Text style={styles.editLabel}>Trades</Text>
               <TradeSelector selectedTrades={editTrades} onTradesChange={setEditTrades} />
@@ -208,10 +266,8 @@ export default function TradieProfileScreen() {
                   title="Cancel"
                   onPress={() => {
                     setEditing(false);
-                    setFormData({
-                      businessName: (user as any)?.businessName || '',
-                      licenceNumber: (user as any)?.licenceDetails?.licenceNumber || (user as any)?.licenseNumber || '',
-                    });
+                    setFormData(initialForm(user));
+                    setFormError(null);
                     setEditTrades((user as any)?.interestedTrades || (user as any)?.trades || []);
                     setEditSuburbs((user as any)?.interestedSuburbs || (user as any)?.suburbs || []);
                   }}
@@ -236,16 +292,24 @@ export default function TradieProfileScreen() {
                   <Text style={styles.profileValue}>{(user as any)?.businessName || 'Not set'}</Text>
                 </View>
                 <View style={styles.profileItem}>
+                  <Text style={styles.profileLabel}>ABN</Text>
+                  <Text style={styles.profileValue}>{formatAbn((user as any)?.abn) || 'Not set'}</Text>
+                </View>
+                <View style={styles.profileItem}>
                   <Text style={styles.profileLabel}>Licence Number</Text>
                   <Text style={styles.profileValue}>
                     {(user as any)?.licenceDetails?.licenceNumber || (user as any)?.licenseNumber || 'Not set'}
                   </Text>
                 </View>
+                <View style={styles.profileItem}>
+                  <Text style={styles.profileLabel}>Insurance</Text>
+                  <Text style={styles.profileValue}>{insuranceSummary(user) || 'Not set'}</Text>
+                </View>
               </View>
 
               <SimpleButton
                 title="Edit Details"
-                onPress={() => setEditing(true)}
+                onPress={() => { setFormData(initialForm(user)); setEditing(true); }}
                 style={styles.editButton}
               />
             </View>
@@ -318,8 +382,61 @@ export default function TradieProfileScreen() {
           />
         </View>
       </ScrollView>
+
+      {user?.id ? (
+        <TradiePublicPreview
+          visible={showPreview}
+          onClose={() => setShowPreview(false)}
+          tradieId={user.id}
+          displayName={publicName(user)}
+          rating={Number(rating) || 0}
+          badges={badges}
+          reviews={reviews}
+          reviewSummary={reviewSummary}
+          reviewsLoading={reviewsLoading}
+        />
+      ) : null}
     </Container>
   );
+}
+
+const toDate = (v: any): Date => {
+  if (!v) return new Date(NaN);
+  if (typeof v.toDate === 'function') return v.toDate();
+  return new Date(v);
+};
+
+function initialForm(user: any) {
+  const ins = user?.insuranceDetails || {};
+  return {
+    businessName: user?.businessName || '',
+    abn: user?.abn || '',
+    licenceNumber: user?.licenceDetails?.licenceNumber || user?.licenseNumber || '',
+    policyNumber: ins.policyNumber || '',
+    policyHolderName: ins.policyHolderName || '',
+    insuranceExpiry: toDate(ins.expiryDate),
+    liabilityLimit: ins.liabilityLimit != null ? String(ins.liabilityLimit) : '',
+  };
+}
+
+/** The name on quotes: business name, else first + last (as the quote functions set it). */
+function publicName(user: any): string {
+  const full = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
+  return user?.businessName || full || user?.displayName || 'Tradie';
+}
+
+function formatAbn(abn?: string): string {
+  const d = (abn || '').replace(/\s+/g, '');
+  return /^\d{11}$/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : d;
+}
+
+function insuranceSummary(user: any): string {
+  const ins = user?.insuranceDetails;
+  if (!ins?.policyNumber) return '';
+  const expiry = toDate(ins.expiryDate);
+  const parts = [`Policy ${ins.policyNumber}`];
+  if (!isNaN(expiry.getTime())) parts.push(`expires ${expiry.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}`);
+  return parts.join(', ');
 }
 
 const styles = StyleSheet.create({
@@ -410,6 +527,26 @@ const styles = StyleSheet.create({
   },
   editButton: {
     marginTop: 16,
+  },
+  previewButton: {
+    marginTop: 16,
+  },
+  editGroup: {
+    fontSize: theme.fontSize.md,
+    fontWeight: '700',
+    color: theme.colors.text.primary,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  datePopover: {
+    width: '100%',
+    maxWidth: 360,
+    alignSelf: 'flex-start',
+  },
+  formError: {
+    color: theme.colors.error,
+    fontSize: theme.fontSize.sm,
+    marginBottom: 8,
   },
   editLabel: {
     fontSize: theme.fontSize.sm,

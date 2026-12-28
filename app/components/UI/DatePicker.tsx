@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, StyleProp, ViewStyle } from 'react-native';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { theme } from '../../theme/theme';
 import { DATE_FORMAT_OPTIONS } from '../../utils/dateUtils';
@@ -10,6 +10,10 @@ interface DatePickerProps {
   onDateChange: (date: Date) => void;
   placeholder?: string;
   error?: string;
+  /** Optional style for the calendar popup (e.g. a max width so it doesn't stretch). */
+  popoverStyle?: StyleProp<ViewStyle>;
+  /** Optional earliest selectable day; earlier days are shown disabled. */
+  minimumDate?: Date;
 }
 
 export const DatePicker: React.FC<DatePickerProps> = ({ 
@@ -17,7 +21,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   value, 
   onDateChange, 
   placeholder = 'Select date',
-  error 
+  error,
+  popoverStyle,
+  minimumDate,
 }) => {
   const [showPicker, setShowPicker] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(() => {
@@ -56,6 +62,11 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     
     return days;
   };
+
+  const minDay = minimumDate
+    ? new Date(minimumDate.getFullYear(), minimumDate.getMonth(), minimumDate.getDate()).getTime()
+    : null;
+  const isBeforeMin = (date: Date) => minDay != null && date.getTime() < minDay;
 
   const isSelectedDate = (date: Date) => {
     return value && date.toDateString() === value.toDateString();
@@ -106,7 +117,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       {error && <Text style={styles.errorText}>{error}</Text>}
 
       {showPicker && (
-        <View style={styles.pickerContainer}>
+        <View style={[styles.pickerContainer, popoverStyle]}>
           <View style={styles.header}>
             <TouchableOpacity testID={`${tid}-prev`} onPress={() => navigateMonth('prev')} style={styles.navButton}>
               <ChevronLeft size={20} color={theme.colors.primary} />
@@ -133,13 +144,14 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                   !date && styles.emptyDay,
                   date && isSelectedDate(date) && styles.selectedDate
                 ]}
-                onPress={() => date && handleDatePress(date)}
-                disabled={!date}
+                onPress={() => date && !isBeforeMin(date) && handleDatePress(date)}
+                disabled={!date || isBeforeMin(date)}
               >
                 {date && (
                   <Text style={[
                     styles.dayText,
-                    isSelectedDate(date) && styles.selectedDayText
+                    isSelectedDate(date) && styles.selectedDayText,
+                    isBeforeMin(date) && styles.disabledDayText
                   ]}>
                     {date.getDate()}
                   </Text>
@@ -246,6 +258,10 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     color: theme.colors.text.primary,
     fontWeight: theme.fontWeight.medium,
+  },
+  disabledDayText: {
+    color: theme.colors.text.tertiary,
+    opacity: 0.5,
   },
   selectedDayText: {
     color: theme.colors.text.inverse,

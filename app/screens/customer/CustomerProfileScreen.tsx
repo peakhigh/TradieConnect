@@ -9,6 +9,7 @@ import { theme } from '../../theme/theme';
 import { Settings, HelpCircle } from 'lucide-react-native';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { useAlert } from '../../components/UI/AlertProvider';
+import { SavedAddressesSection } from '../../components/customer/addresses/SavedAddressesSection';
 
 export default function CustomerProfileScreen() {
   const { user, signOut, setUser } = useAuth();
@@ -21,25 +22,33 @@ export default function CustomerProfileScreen() {
     lastName: user?.lastName || '',
     email: user?.email || '',
     phoneNumber: user?.phoneNumber || '',
-    address: (user as any)?.address || '',
+    postcode: user?.postcode || '',
   });
 
   const handleSave = async () => {
     if (!user) return;
+    if (!formData.firstName.trim()) {
+      showAlert('First name needed', 'Please enter your first name.', undefined, { tone: 'warning' });
+      return;
+    }
+    if (formData.postcode && !/^\d{4}$/.test(formData.postcode)) {
+      showAlert('Check the postcode', 'Your home postcode should have 4 digits.', undefined, { tone: 'warning' });
+      return;
+    }
     try {
       await updateDocument(user.id, {
-        firstName: formData.firstName,
+        firstName: formData.firstName.trim(),
         lastName: formData.lastName,
         email: formData.email,
-        address: formData.address,
+        postcode: formData.postcode,
       });
 
       const updatedUser = {
         ...user,
-        firstName: formData.firstName,
+        firstName: formData.firstName.trim(),
         lastName: formData.lastName,
         email: formData.email,
-        address: formData.address,
+        postcode: formData.postcode,
       };
       setUser(updatedUser as any);
       setEditing(false);
@@ -111,10 +120,13 @@ export default function CustomerProfileScreen() {
                 keyboardType="email-address"
               />
               <Input
-                label="Address"
-                value={formData.address}
-                onChangeText={(value: string) => setFormData(prev => ({ ...prev, address: value }))}
-                helperText="Shared with a tradie only when you accept their quote"
+                label="Home Postcode"
+                testID="input-profile-postcode"
+                value={formData.postcode}
+                onChangeText={(value: string) => setFormData(prev => ({ ...prev, postcode: value.replace(/[^0-9]/g, '').slice(0, 4) }))}
+                keyboardType="number-pad"
+                maxLength={4}
+                helperText="Filled in when you post a job; you can change it each time"
               />
               <Input
                 label="Phone"
@@ -133,7 +145,7 @@ export default function CustomerProfileScreen() {
                       lastName: user?.lastName || '',
                       email: user?.email || '',
                       phoneNumber: user?.phoneNumber || '',
-                      address: (user as any)?.address || '',
+                      postcode: user?.postcode || '',
                     });
                   }}
                   variant="outline"
@@ -169,8 +181,8 @@ export default function CustomerProfileScreen() {
                   <Text style={styles.profileValue}>{user?.phoneNumber || 'Not set'}</Text>
                 </View>
                 <View style={styles.profileItem}>
-                  <Text style={styles.profileLabel}>Address</Text>
-                  <Text style={styles.profileValue}>{(user as any)?.address || 'Not set'}</Text>
+                  <Text style={styles.profileLabel}>Home Postcode</Text>
+                  <Text style={styles.profileValue}>{user?.postcode || 'Not set'}</Text>
                 </View>
               </View>
 
@@ -181,6 +193,15 @@ export default function CustomerProfileScreen() {
               />
             </View>
           )}
+
+          {user ? (
+            <SavedAddressesSection
+              user={user}
+              style={styles.section}
+              onSaved={(list) => setUser({ ...user, savedAddresses: list, address: list[0]?.address || '' } as any)}
+              onError={(message) => showAlert('Error', message, undefined, { tone: 'destructive' })}
+            />
+          ) : null}
 
           {/* Settings & Help */}
           <View style={styles.section}>

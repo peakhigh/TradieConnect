@@ -17,6 +17,7 @@ import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { useAuth } from '../../context/AuthContext';
 import { secureLog, secureError } from '../../utils/logger';
 import { useAlert } from '../../components/UI/AlertProvider';
+import { LowBalanceBanner } from '../../components/tradie/LowBalanceBanner';
 
 // Combined filter state
 interface FilterState {
@@ -508,6 +509,12 @@ export default function ExplorerScreen() {
         </View>
       </View>
       
+      <LowBalanceBanner
+        balance={user?.walletBalance}
+        onRecharge={() => navigate('Wallet', { recharge: '1' })}
+        style={styles.lowBalance}
+      />
+
       {/* Active Filter Tags */}
       {activeFilterTags.length > 0 && (
         <View style={styles.filterTagsContainer}>
@@ -661,6 +668,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+  },
+  lowBalance: {
+    marginHorizontal: 16,
+    marginTop: 12,
   },
   header: {
     backgroundColor: '#ffffff',

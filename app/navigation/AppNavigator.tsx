@@ -14,6 +14,7 @@ import LoadingScreen from '../screens/LoadingScreen';
 import UserTypeSelectionScreen from '../screens/UserTypeSelectionScreen';
 import HomeScreen from '../screens/HomeScreen';
 import TradieOnboardingScreen from '../screens/tradie/TradieOnboardingScreen';
+import CustomerWelcomeScreen from '../screens/customer/CustomerWelcomeScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -67,6 +68,12 @@ export const AppNavigator: React.FC = () => {
         </Stack.Navigator>
       </NavigationContainer>
     );
+  }
+
+  // Customers have no onboarding; the one question screen shows until they
+  // have a first name (new sign-ups are created with an empty one).
+  if (user.userType === 'customer' && !user.firstName?.trim()) {
+    return <CustomerWelcomeScreen />;
   }
 
   return (

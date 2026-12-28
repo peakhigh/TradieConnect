@@ -30,6 +30,11 @@ export {
   adminSetUserStatus,
   getAdminStats,
 } from './modules/admin/adminActions';
+export {
+  adminListUsers,
+  adminListTransactions,
+  adminListActivity,
+} from './modules/admin/adminLists';
 
 // Reporting
 export {

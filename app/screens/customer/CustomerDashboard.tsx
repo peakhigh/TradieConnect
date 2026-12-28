@@ -4,11 +4,12 @@ import { Plus, Search, ClipboardList, X } from 'lucide-react-native';
 import { SimpleButton as Button } from '../../components/UI/SimpleButton';
 import { SkeletonLoader } from '../../components/UI/SkeletonLoader';
 import { useAlert } from '../../components/UI/AlertProvider';
-import { Page, PageHeader, Card, Section } from '../../components/layout';
+import { Page, Card, Section, Grid } from '../../components/layout';
 import { CompleteJobModal } from '../../components/customer/CompleteJobModal';
 import {
-  AttentionList, JobRow, JobCard, JobHandlers,
+  AttentionList, JobRow, JobCard, JobHandlers, StageTiles, NewJobTile,
 } from '../../components/customer/dashboard/JobParts';
+import { DashboardHero } from '../../components/customer/dashboard/DashboardHero';
 import {
   buildJobs, buildAttention, sortJobs, matchesSearch,
   JobStage, JobView, STAGE_LABELS, STAGE_ORDER, LIGHT_MODE_MAX_JOBS,
@@ -37,7 +38,7 @@ export default function CustomerDashboard() {
   const { serviceRequests, quotes, chatRooms, loading } = useUser();
   const navigation = useScreenNavigation();
   const { showAlert } = useAlert();
-  const { isWide, isPhone } = useResponsive();
+  const { isWide, isPhone, isDesktop } = useResponsive();
 
   const [tab, setTab] = useState<JobStage | null>(null);
   const [search, setSearch] = useState('');
@@ -104,10 +105,12 @@ export default function CustomerDashboard() {
     onEdit: (job) => navigation.navigate('PostRequest' as never, { editRequestId: job.id }),
     onShowWaiting: () => { setTab('waiting'); setSearch(''); setVisibleCount(PAGE_SIZE); },
   };
-  const postJob = () => navigation.navigate('PostRequest' as never);
+  const postJob = (trade?: string) =>
+    navigation.navigate('PostRequest' as never, trade ? { trade } : undefined);
+  const pickStage = (stage: JobStage) => { setTab(stage); setVisibleCount(PAGE_SIZE); };
 
-  const firstName = user?.firstName ? `, ${user.firstName}` : '';
-  const subtitle = loading
+  const greeting = user?.firstName ? `Hi ${user.firstName}` : 'Welcome';
+  const status = loading
     ? undefined
     : attention.length > 0
       ? `${attention.length} ${attention.length === 1 ? 'thing needs' : 'things need'} you.`
@@ -115,13 +118,7 @@ export default function CustomerDashboard() {
         ? "You're all caught up."
         : 'Post a job and local tradies will send you quotes.';
 
-  const header = (
-    <PageHeader
-      title={`Welcome back${firstName}`}
-      subtitle={subtitle}
-      actions={<Button title="Post a job" onPress={postJob} leftIcon={<Plus size={18} color="#FFFFFF" />} />}
-    />
-  );
+  const hero = <DashboardHero greeting={greeting} status={status} onPostJob={postJob} compact={sidePanel} />;
 
   const completeModal = (
     <CompleteJobModal
@@ -134,8 +131,8 @@ export default function CustomerDashboard() {
 
   if (loading) {
     return (
-      <Page maxWidth={960}>
-        {header}
+      <Page maxWidth={1280}>
+        {hero}
         <SkeletonLoader type="card" count={3} />
       </Page>
     );
@@ -144,75 +141,57 @@ export default function CustomerDashboard() {
   // --- No jobs at all ---
   if (active.length === 0 && done.length === 0) {
     return (
-      <Page maxWidth={960}>
-        {header}
+      <Page maxWidth={1280}>
+        {hero}
         <Card style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
             <ClipboardList size={28} color={theme.colors.primary} />
           </View>
           <Text style={styles.emptyTitle}>Get your first quotes</Text>
           <Text style={styles.emptyText}>
-            Describe the job, add a few photos, and tradies near you send quotes. Posting is free.
+            Pick a trade above or describe the job, add a few photos, and tradies near you send quotes. Posting is free.
           </Text>
-          <Button title="Post a job" onPress={postJob} style={styles.emptyBtn} />
+          <Button title="Post a job" onPress={() => postJob()} style={styles.emptyBtn} leftIcon={<Plus size={18} color="#FFFFFF" />} />
         </Card>
       </Page>
     );
   }
 
-  // --- Light: a few jobs, one roomy card each ---
+  const recent = done.length > 0 ? (
+    <Section title="Recently completed" actionLabel="See all" onAction={() => navigation.navigate('History' as never)}>
+      <Card padding={0} style={styles.listCard}>
+        {done.slice(0, isDesktop ? 4 : 3).map((job, i) => (
+          <JobRow key={job.id} job={job} handlers={handlers} first={i === 0} />
+        ))}
+      </Card>
+    </Section>
+  ) : null;
+
+  // --- Light: a few jobs, one roomy card each, side by side on wide screens ---
   if (light) {
     return (
-      <Page maxWidth={920}>
-        {header}
-        {active.length === 0 ? (
-          <Card style={styles.quietCard}>
-            <Text style={styles.emptyTitle}>No open jobs</Text>
-            <Text style={styles.emptyText}>Need something else done? Post a job to get quotes.</Text>
-          </Card>
-        ) : (
-          active.map((job) => <JobCard key={job.id} job={job} handlers={handlers} />)
-        )}
-        {done.length > 0 ? (
-          <View style={styles.recent}>
-            <Section title="Recently completed" actionLabel="See all" onAction={() => navigation.navigate('History' as never)}>
-              <Card padding={0} style={styles.listCard}>
-                {done.slice(0, 3).map((job, i) => (
-                  <JobRow key={job.id} job={job} handlers={handlers} first={i === 0} />
-                ))}
-              </Card>
-            </Section>
-          </View>
-        ) : null}
+      <Page maxWidth={1280}>
+        {hero}
+        <Section title={active.length ? 'Your jobs' : 'No open jobs'} count={active.length || undefined}>
+          <Grid columns={{ phone: 1, tablet: 2, desktop: 2, wide: 3 }} gap={16}>
+            {active.map((job) => <JobCard key={job.id} job={job} handlers={handlers} />)}
+            <NewJobTile key="new" onPress={() => postJob()} />
+          </Grid>
+        </Section>
+        {recent ? <View style={styles.recent}>{recent}</View> : null}
         {completeModal}
       </Page>
     );
   }
 
-  // --- Busy: "Needs you" + stage tabs (+ side panel on wide screens) ---
-  const tabs = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsScroll}>
-      {STAGE_ORDER.map((stage) => {
-        const on = stage === currentTab;
-        return (
-          <Pressable
-            key={stage}
-            onPress={() => { setTab(stage); setVisibleCount(PAGE_SIZE); }}
-            style={[styles.tab, on && styles.tabOn]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            testID={`chip-stage-${stage}`}
-          >
-            <Text style={[styles.tabText, on && styles.tabTextOn]}>{STAGE_LABELS[stage]}</Text>
-            <View style={[styles.tabCount, on && styles.tabCountOn]}>
-              <Text style={[styles.tabCountText, on && styles.tabCountTextOn]}>
-                {stage === 'done' && counts.done >= RECENT_DONE ? `${RECENT_DONE}+` : counts[stage]}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+  // --- Busy: stage tiles → that stage's jobs; "Needs you" alongside ---
+  const tiles = (
+    <StageTiles
+      counts={counts}
+      current={currentTab}
+      onPick={pickStage}
+      doneLabel={counts.done >= RECENT_DONE ? `${RECENT_DONE}+` : undefined}
+    />
   );
 
   const searchBox = (
@@ -237,7 +216,10 @@ export default function CustomerDashboard() {
 
   const list = (
     <>
-      {tabs}
+      <View style={styles.listHead}>
+        <Text style={styles.listTitle}>{STAGE_LABELS[currentTab]}</Text>
+        <Text style={styles.listCount}>{tabJobs.length}</Text>
+      </View>
       {searchBox}
       {tabJobs.length === 0 ? (
         <Text style={styles.noMatch}>
@@ -270,7 +252,8 @@ export default function CustomerDashboard() {
   if (sidePanel) {
     return (
       <Page maxWidth={1560} scroll={false}>
-        {header}
+        {hero}
+        {tiles}
         <View style={styles.split}>
           <ScrollView style={styles.listPane} contentContainerStyle={styles.listPaneContent} showsVerticalScrollIndicator={false}>
             <AttentionList items={attention} handlers={handlers} />
@@ -291,10 +274,30 @@ export default function CustomerDashboard() {
     );
   }
 
+  if (isDesktop) {
+    // Desktop without room for the detail panel: the list in the main column,
+    // "Needs you" and recent jobs in a side rail.
+    return (
+      <Page maxWidth={1280}>
+        {hero}
+        {tiles}
+        <View style={styles.columns}>
+          <View style={styles.mainCol}>{list}</View>
+          <View style={styles.railCol}>
+            <AttentionList items={attention} handlers={handlers} />
+            {currentTab !== 'done' ? recent : null}
+          </View>
+        </View>
+        {completeModal}
+      </Page>
+    );
+  }
+
   return (
     <Page maxWidth={isPhone ? undefined : 960}>
-      {header}
+      {hero}
       <AttentionList items={attention} handlers={handlers} />
+      {tiles}
       {list}
       {completeModal}
     </Page>
@@ -310,23 +313,15 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: theme.fontSize.lg, fontWeight: '800', color: theme.colors.text.primary, textAlign: 'center' },
   emptyText: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, textAlign: 'center', marginTop: 6, maxWidth: 420, lineHeight: 20 },
   emptyBtn: { marginTop: 18 },
-  quietCard: { alignItems: 'center', paddingVertical: 28 },
-  recent: { marginTop: 18 },
+  recent: { marginTop: 28 },
   listCard: { overflow: 'hidden' },
 
-  tabsScroll: { flexGrow: 0, marginBottom: 12 },
-  tabs: { gap: 8, paddingRight: 8 },
-  tab: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 38, borderRadius: 19,
-    borderWidth: 1, borderColor: theme.colors.border.light, backgroundColor: theme.colors.surface,
-  },
-  tabOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  tabText: { fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.text.secondary },
-  tabTextOn: { color: '#FFFFFF' },
-  tabCount: { minWidth: 22, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surfaceSecondary },
-  tabCountOn: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  tabCountText: { fontSize: 12, fontWeight: '800', color: theme.colors.text.secondary },
-  tabCountTextOn: { color: '#FFFFFF' },
+  listHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 10 },
+  listTitle: { fontSize: theme.fontSize.lg, fontWeight: '800', color: theme.colors.text.primary },
+  listCount: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.text.tertiary },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  mainCol: { flex: 1.6, minWidth: 0 },
+  railCol: { flex: 1, minWidth: 0 },
 
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, marginBottom: 12,

@@ -38,34 +38,38 @@ test.describe('T - tradie money loop', () => {
     expect(latestRecharge.amount).toBeGreaterThan(0);
   });
 
-  // T2 + T3 — unlock a request (spends wallet) then submit a quote.
-  // Selectors for the Explorer unlock + SubmitQuote form are screen-specific;
-  // the DATA contract (a negative unlock txn, then a new quote) is the source of
-  // truth. Self-skips if the unlock control isn't reachable in this build.
+  // T2 + T3 — unlock the first unlockable job in the job finder (spends the
+  // wallet), then quote on it. The data checks are the source of truth.
   test('T2/T3: unlock a request then submit a quote', async ({ page }) => {
-    const quotesBefore = (await quotesForTradie(USERS.tradie.uid)).length;
-
     await loginWithPhone(page, USERS.tradie.phone);
     await goto(page, '/tradie/explorer');
 
-    const unlockBtn = page.getByTestId(testids.button('Unlock'))
-      .or(page.getByText(/unlock/i)).first();
-    if (!(await unlockBtn.count())) {
-      test.skip(true, 'no unlock control reachable — add testIDs to Explorer/RequestCard actions');
-    }
+    const unlockBtn = page.locator('[data-testid^="btn-unlock-"]:not([data-testid="btn-unlock-confirm"]):not([data-testid="btn-unlock-cancel"])').first();
+    await expect(unlockBtn).toBeVisible({ timeout: 20_000 });
+    const jobId = (await unlockBtn.getAttribute('data-testid'))!.replace('btn-unlock-', '');
+    const txBefore = (await walletTxnsForUser(USERS.tradie.uid)).filter((t) => t.type === 'unlock').length;
+
     await unlockBtn.click();
+    await page.getByTestId('btn-unlock-confirm').click();
 
-    // After unlock, a Submit Quote flow opens. Fill price + submit.
-    const price = page.getByTestId(testids.inputField('Total Price'))
-      .or(page.getByPlaceholder(/price|\$/i)).first();
-    if (await price.count()) await price.fill('350');
-    await page.getByTestId(testids.button('Submit Quote')).click().catch(() => {});
-
-    // DATA: a new quote for this tradie, and an unlock debit was recorded.
+    // DATA: an unlock debit was recorded.
     await expect
-      .poll(async () => (await quotesForTradie(USERS.tradie.uid)).length, { timeout: 20_000 })
-      .toBeGreaterThanOrEqual(quotesBefore); // >= : unlock may create the quote row lazily
-    const txns = await walletTxnsForUser(USERS.tradie.uid);
-    expect(txns.some((t) => t.type === 'unlock' && t.amount < 0)).toBe(true);
+      .poll(async () => (await walletTxnsForUser(USERS.tradie.uid)).filter((t) => t.type === 'unlock' && t.amount < 0).length, { timeout: 20_000 })
+      .toBeGreaterThan(txBefore);
+
+    // Quote on it.
+    await page.getByTestId(`btn-submit-quote-${jobId}`).click();
+    await page.getByTestId('input-materials-cost-input').fill('100');
+    await page.getByTestId('input-labor-cost-input').fill('250');
+    await page.getByTestId('input-timeline-days-input').fill('2');
+    await page.getByTestId('btn-submit-quote').click();
+
+    // DATA: this tradie's quote on the job is now 'quoted' at $350.
+    await expect
+      .poll(async () => {
+        const q = (await quotesForTradie(USERS.tradie.uid)).find((x) => x.serviceRequestId === jobId);
+        return q ? `${q.status}:${q.totalPrice}` : 'none';
+      }, { timeout: 20_000 })
+      .toBe('quoted:350');
   });
 });

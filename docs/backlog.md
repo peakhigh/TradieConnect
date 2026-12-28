@@ -15,17 +15,17 @@ Add items as they come up; tick them off (`[x]`) when done, with the commit.
 
 ## Customer
 
-- [ ] **Dashboard redesign** — follow the design rules above.
-- [ ] **First sign-in question screen** — one short screen after a customer's first sign-in: first name (required) and home postcode (pre-fills their jobs, can be changed per job). Nothing more.
+- [x] **Dashboard redesign** — follow the design rules above. _(done 2026-12-28)_
+- [x] **First sign-in question screen** — one short screen after a customer's first sign-in: first name (required) and home postcode (pre-fills their jobs, can be changed per job). Nothing more. _(done 2026-12-28)_
 
 ## Tradie
 
-- [ ] **Onboarding: date picker** opens at full width.
+- [x] **Onboarding: date picker** opens at full width. _(done 2026-12-28)_
 - [ ] **Onboarding: wider areas** — let tradies pick whole regions (all of Sydney, Western Sydney, North Sydney, etc.) instead of postcodes one by one. Same idea for other countries.
-- [ ] **Onboarding: last step** — why are so many options selected by default?
-- [ ] **Dashboard redesign** — follow the design rules above.
-- [ ] **My jobs: "Completed Jobs" tab also holds jobs still in progress.** A job the tradie has just won (not finished) is listed under "Completed Jobs". Needs its own "Won / In progress" place. _(found by F3)_
-- [ ] **My jobs: contact details behind an extra click.** After being hired, the tradie must press "Show contact details" to see the address and phone. Show them straight away (fewer clicks). _(found by F3)_
+- [x] **Onboarding: last step** — why are so many options selected by default? _(done 2026-12-28)_
+- [x] **Dashboard redesign** — follow the design rules above. _(done 2026-12-28)_
+- [x] **My jobs: "Completed Jobs" tab also holds jobs still in progress.** A job the tradie has just won (not finished) is listed under "Completed Jobs". Needs its own "Won / In progress" place. _(found by F3)_ _(done 2026-12-28)_
+- [x] **My jobs: contact details behind an extra click.** After being hired, the tradie must press "Show contact details" to see the address and phone. Show them straight away (fewer clicks). _(found by F3)_ _(done 2026-12-28)_
 - [ ] **New jobs feed** — a full-screen, one-job-at-a-time feed of new matching jobs (phone first), opened from "N new jobs for you" on the dashboard. Up/down moves between jobs, left/right moves through each job, with Unlock & quote / Save / Share / Not for me (with undo). Explorer stays a list; filtered results get "View as cards". See [decisions.md](decisions.md) (2026-12-28).
 
 ## Product questions
@@ -50,7 +50,7 @@ _(nothing yet)_
 ## Carried over from earlier work (not yet decided)
 
 - [ ] 59 older TypeScript errors (mostly style font weights typed as plain strings) in onboarding screens and shared UI components.
-- [ ] Playwright tests T2/T3 skip themselves: point them at the new unlock test ID (`btn-unlock-<jobId>`, added for the flows).
+- [x] Playwright tests T2/T3 skip themselves: point them at the new unlock test ID (`btn-unlock-<jobId>`, added for the flows). _(done 2026-12-28)_
 - [ ] 68 old Firestore indexes still deployed in production (left in place when the new ones were deployed).
 - [ ] Payments are not live in production (`PAYMENTS_LIVE=false`), so wallet top-ups are dev credits.
 - [ ] Unused `nativewind` / `tailwind` packages still in `package.json`.
@@ -65,27 +65,27 @@ Still open after checking `pending-tasks.md`, `roadmap.md`, `tasks.md` and `task
 
 ### Customer
 
-- [ ] **Open a job from History** — History cards show the price and rating, but tapping one does nothing. Open the read-only job page (and its chat). History also has no filters.
-- [ ] **Saved addresses** — the profile keeps one address. There's no list of saved addresses to pick from when posting a job or accepting a quote.
+- [x] **Open a job from History** — History cards show the price and rating, but tapping one does nothing. Open the read-only job page (and its chat). History also has no filters. _(done 2026-12-28)_
+- [x] **Saved addresses** — the profile keeps one address. There's no list of saved addresses to pick from when posting a job or accepting a quote. _(done 2026-12-28)_
 
 ### Tradie
 
-- [ ] **Low-balance banner** — show a warning the tradie can dismiss when their wallet is below one unlock fee.
-- [ ] **Quote start date picker** — Submit quote asks for the start date as typed text (`YYYY-MM-DD`). Use the shared date picker.
-- [ ] **My jobs: finished job details** — finished jobs show the quote amount only. Show the final price and the customer's rating, and let a card open the job and its chat.
-- [ ] **Public profile preview** — let a tradie see their profile the way customers see it.
-- [ ] **Edit ABN and insurance** — the profile edits business name, licence, trades and areas. ABN and insurance can only be set during onboarding.
+- [x] **Low-balance banner** — show a warning the tradie can dismiss when their wallet is below one unlock fee. _(done 2026-12-28)_
+- [x] **Quote start date picker** — Submit quote asks for the start date as typed text (`YYYY-MM-DD`). Use the shared date picker. _(done 2026-12-28)_
+- [x] **My jobs: finished job details** — finished jobs show the quote amount only. Show the final price and the customer's rating, and let a card open the job and its chat. _(done 2026-12-28)_
+- [x] **Public profile preview** — let a tradie see their profile the way customers see it. _(done 2026-12-28)_
+- [x] **Edit ABN and insurance** — the profile edits business name, licence, trades and areas. ABN and insurance can only be set during onboarding. _(done 2026-12-28)_
 
 ### Chat & notifications
 
 - [ ] **Tapping a push opens the right screen** — taps in the in-app feed go to the chat or job. Tapping a phone push (app closed or in the background) only refreshes. Handle both cold start and warm.
-- [ ] **Load earlier messages** — a chat shows only the latest 50 messages, with no way to scroll back further.
+- [x] **Load earlier messages** — a chat shows only the latest 50 messages, with no way to scroll back further. _(done 2026-12-28)_
 - [ ] **SMS invites** — invite tradies who aren't on the app by SMS (BuildOn used MSG91; pick a provider that works in Australia).
 
 ### Admin
 
-- [ ] **Full user and money screens** — the dashboard has approvals, recent users (with suspend) and totals. There's no searchable list of all users and no list of transactions.
-- [ ] **Activity feed** — no view of recent jobs, unlocks and payments across the platform.
+- [x] **Full user and money screens** — the dashboard has approvals, recent users (with suspend) and totals. There's no searchable list of all users and no list of transactions. _(done 2026-12-28)_
+- [x] **Activity feed** — no view of recent jobs, unlocks and payments across the platform. _(done 2026-12-28)_
 
 ### Platform / infra
 

@@ -11,10 +11,12 @@ import { Wallet, Plus, Minus, Gift, ArrowDownCircle, Briefcase, Percent, RotateC
 import { formatCurrency, timestampToReadable } from '../../utils/helpers';
 import { WalletTransaction } from '../../types';
 
-export default function WalletScreen() {
+export default function WalletScreen({ recharge }: { recharge?: string | boolean } = {}) {
   const { user, refreshUser } = useAuth();
   const [recharging, setRecharging] = useState(false);
-  const [showRechargeModal, setShowRechargeModal] = useState(false);
+  // Opened from a "Recharge" shortcut (e.g. the low-balance banner): go
+  // straight to the amount picker, one click fewer.
+  const [showRechargeModal, setShowRechargeModal] = useState(!!recharge && recharge !== '0');
   const [selectedAmount, setSelectedAmount] = useState<number>(10);
   const [customAmount, setCustomAmount] = useState('');
   const [rechargeError, setRechargeError] = useState<string | null>(null);

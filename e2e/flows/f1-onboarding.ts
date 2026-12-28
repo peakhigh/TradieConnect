@@ -30,14 +30,32 @@ export const f1: Flow = {
     {
       name: 'Customer signs up',
       actor: 'customer',
-      describe: 'Choose "Customer", enter the new number and the text code. Lands on an empty dashboard.',
+      describe: 'Choose "Customer", enter the new number and the text code. The one-question welcome screen opens.',
       run: async ({ actors, vars }) => {
         await signUp(actors.customer, 'customer', vars.customerPhone);
-        await actors.customer.see('Get your first quotes');
+        await actors.customer.waitFor('btn-save-welcome', 20_000);
         const user = await eventually(() => findOne('users', 'phoneNumber', vars.customerPhone), 'customer user doc created');
         if (user.userType !== 'customer') throw new Error(`userType is ${user.userType}, expected customer`);
         vars.customerUid = user.id;
-        return 'customer account created, empty dashboard shown';
+        return 'customer account created, welcome screen shown';
+      },
+    },
+    {
+      name: 'Customer answers the welcome question',
+      actor: 'customer',
+      describe: 'First name "Fi" and home postcode 2026 → Continue. Lands on an empty dashboard.',
+      run: async ({ actors, vars }) => {
+        const c = actors.customer;
+        await c.fill('input-first-name-input', 'Fi');
+        await c.fill('input-home-postcode-input', '2026');
+        await c.tap('btn-save-welcome');
+        await c.see('Get your first quotes', 20_000);
+        const user = await eventually(async () => {
+          const u = await findOne('users', 'phoneNumber', vars.customerPhone);
+          return u?.firstName === 'Fi' ? u : null;
+        }, 'first name saved');
+        if (user.postcode !== '2026') throw new Error(`home postcode is ${user.postcode}, expected 2026`);
+        return 'name and home postcode saved, empty dashboard shown';
       },
     },
     {
@@ -151,10 +169,10 @@ export const f1: Flow = {
     {
       name: 'Admin sees the new tradie',
       actor: 'admin',
-      describe: 'Admin signs in; the new tradie is in "Pending Tradie Approvals".',
+      describe: 'Admin signs in; the new tradie is in "Tradies awaiting approval".',
       run: async ({ actors, vars }) => {
         await signIn(actors.admin, ADMIN_PHONE);
-        await actors.admin.see('Pending Tradie Approvals', 20_000);
+        await actors.admin.see('Tradies awaiting approval', 20_000);
         await actors.admin.waitFor(`btn-approve-${vars.tradieUid}`, 20_000);
         await actors.admin.see('Tom Testwell');
         return 'Tom Testwell is waiting for approval';

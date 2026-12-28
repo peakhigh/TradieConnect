@@ -139,9 +139,12 @@ export default function TradieOnboardingScreen({
           expiryDate: new Date('2027-06-30'),
           liabilityLimit: '5000000',
         },
+        // Trades and postcodes are left empty even with autofill on: they decide
+        // which jobs and alerts the tradie gets, so they must be the tradie's
+        // own choice (autofill used to tick 3 trades and 5 postcodes here).
         interests: {
-          interestedSuburbs: autofill.suburbs || ['2026', '2027', '2029'],
-          interestedTrades: autofill.trades || ['Plumbing', 'Gas Fitting'],
+          interestedSuburbs: [],
+          interestedTrades: [],
         },
       };
     }

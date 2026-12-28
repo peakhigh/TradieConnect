@@ -5,7 +5,7 @@ import { AggregateField, FieldValue } from 'firebase-admin/firestore';
 const db = admin.firestore();
 
 /** Throws unless the caller is an authenticated admin user. */
-async function requireAdmin(request: any): Promise<string> {
+export async function requireAdmin(request: any): Promise<string> {
   if (!request.auth) {
     throw new https.HttpsError('unauthenticated', 'User must be authenticated');
   }

@@ -31,6 +31,7 @@ import {
   AlertTriangle,
   Pencil,
   Paperclip,
+  MessageCircle,
 } from 'lucide-react-native';
 import { ImageViewer } from '../../components/UI/ImageViewer';
 import { Container } from '../../components/UI/Container';
@@ -45,6 +46,9 @@ import { formatCurrency } from '../../utils/helpers';
 import { db } from '../../services/firebase';
 import { runCloudFunction } from '../../services/cloudFunctions';
 import { useAuth } from '../../context/AuthContext';
+import { useUser } from '../../context/UserContext';
+import { AddressChips } from '../../components/customer/addresses/AddressChips';
+import { getSavedAddresses, suggestAddress } from '../../components/customer/addresses/savedAddresses';
 import { useScreenNavigation } from '../../navigation/NavigationContext';
 import { ServiceRequest, Quote, ServiceRequestStatus } from '../../types';
 
@@ -68,6 +72,7 @@ interface RequestDetailProps {
 export default function RequestDetailScreen({ requestId: requestIdProp, embedded = false }: RequestDetailProps = {}) {
   const requestId = requestIdProp;
   const { user } = useAuth();
+  const { chatRooms } = useUser();
   const navigation = useScreenNavigation();
   const { isPhone, isDesktop, gutter } = useResponsive();
 
@@ -170,13 +175,20 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
     : [];
   const hasReview = status === 'completed' && typeof r?.rating === 'number';
   const tradeLabel = request?.trades?.join(', ') || request?.tradeType || 'Service';
+  const savedAddresses = getSavedAddresses(user);
+  // Conversation per tradie on this job (chat rooms are created with the quote).
+  const roomByTradie = new Map(chatRooms.filter((room) => room.serviceRequestId === requestId).map((room) => [room.tradieId, room]));
+  const openChat = (quote: Quote) => {
+    const room = roomByTradie.get(quote.tradieId);
+    if (room) navigation.navigate('Chat', { chatRoomId: room.id, otherPartyName: quote.tradieName });
+  };
 
   // --- Actions ---
   const openAccept = (quote: Quote) => {
     setError(null);
     // Contact details live in serviceRequests/{id}/private/contact once shared;
-    // start from the customer's profile address.
-    setAddress((user as any)?.address || '');
+    // start from the saved address for this job's postcode (or the first one).
+    setAddress(suggestAddress(savedAddresses, request?.postcode)?.address || '');
     setPhone(user?.phoneNumber || '');
     setAcceptTarget(quote);
   };
@@ -452,6 +464,22 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                       </View>
                     )}
 
+                    {roomByTradie.has(quote.tradieId) && (
+                      <TouchableOpacity
+                        testID={`btn-chat-${quote.id}`}
+                        accessibilityRole="button"
+                        style={styles.chatLink}
+                        onPress={() => openChat(quote)}
+                      >
+                        <MessageCircle size={15} color={theme.colors.primary} />
+                        <Text style={styles.chatLinkText}>
+                          {(roomByTradie.get(quote.tradieId)?.unreadByCustomer || 0) > 0
+                            ? `Messages (${roomByTradie.get(quote.tradieId)?.unreadByCustomer})`
+                            : `Message ${(quote.tradieName || 'tradie').split(' ')[0]}`}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
                     {canAct && (
                       <View style={styles.actionRow}>
                         <TouchableOpacity
@@ -500,6 +528,16 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
               can start. Other quotes will be declined.
             </Text>
 
+            {savedAddresses.length > 0 ? (
+              <AddressChips
+                addresses={savedAddresses}
+                selectedId={savedAddresses.find((a) => a.address === address.trim())?.id}
+                onPick={(a) => { setAddress(a.address); setError(null); }}
+                testIDPrefix="chip-accept-address"
+                detail="postcode"
+                style={styles.acceptChips}
+              />
+            ) : null}
             <TextInput
               testID="input-accept-address"
               style={styles.input}
@@ -746,6 +784,9 @@ const styles = StyleSheet.create({
   declineBtnText: { fontSize: 15, fontWeight: '600', color: '#6B7280' },
   acceptBtn: { flex: 1, paddingVertical: 11, borderRadius: 8, alignItems: 'center', backgroundColor: '#059669' },
   acceptBtnText: { fontSize: 15, fontWeight: '600', color: '#FFF' },
+  acceptChips: { marginBottom: 10 },
+  chatLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, marginTop: 8 },
+  chatLinkText: { fontSize: 14, fontWeight: '700', color: theme.colors.primary },
   emptyState: { backgroundColor: '#FFF', borderRadius: 8, padding: 24, borderWidth: 1, borderColor: '#e5e7eb', alignItems: 'center' },
   emptyText: { color: '#6b7280', textAlign: 'center' },
   // Modal (cross-platform pattern)

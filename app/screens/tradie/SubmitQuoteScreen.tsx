@@ -13,6 +13,7 @@ import { useAlert } from '../../components/UI/AlertProvider';
 import { useForm, Controller } from 'react-hook-form';
 import { Container } from '../../components/UI/Container';
 import { Input } from '../../components/UI/Input';
+import { DatePicker } from '../../components/UI/DatePicker';
 import { SimpleButton } from '../../components/UI/SimpleButton';
 import { theme } from '../../theme/theme';
 import { functions, httpsCallable } from '../../services/firebase';
@@ -27,6 +28,15 @@ import {
   FileText,
 } from 'lucide-react-native';
 import { ExplorerRequest } from '../../types/explorer';
+
+// The start date is stored as a plain 'YYYY-MM-DD' string; the picker works
+// in local Dates. Convert without going through UTC so the day never shifts.
+const parseYmd = (s: string): Date => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(NaN);
+};
+const toYmd = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 interface QuoteFormData {
   materialsCost: string;
@@ -362,13 +372,16 @@ export default function SubmitQuoteScreen({
             control={control}
             name="estimatedStartDate"
             render={({ field: { onChange, value } }) => (
-              <Input
-                label="Estimated Start Date"
-                placeholder="YYYY-MM-DD"
-                value={value}
-                onChangeText={onChange}
-                helperText="When you can start the job"
-              />
+              <View testID="input-estimated-start-date">
+                <DatePicker
+                  label="Estimated Start Date"
+                  placeholder="When can you start?"
+                  value={parseYmd(value)}
+                  onDateChange={(d) => onChange(toYmd(d))}
+                  minimumDate={new Date()}
+                  popoverStyle={styles.datePopover}
+                />
+              </View>
             )}
           />
 
@@ -418,6 +431,7 @@ export default function SubmitQuoteScreen({
 }
 
 const styles = StyleSheet.create({
+  datePopover: { width: '100%', maxWidth: 360, alignSelf: 'flex-start' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

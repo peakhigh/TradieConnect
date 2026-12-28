@@ -88,6 +88,7 @@ export const InsuranceDetailsStep: React.FC<InsuranceDetailsStepProps> = ({ data
             onDateChange={onChange}
             placeholder="Select expiry date"
             error={hasSubmitted ? error?.message : undefined}
+            popoverStyle={styles.datePopover}
           />
         )}
       />
@@ -114,6 +115,12 @@ export const InsuranceDetailsStep: React.FC<InsuranceDetailsStepProps> = ({ data
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  // A calendar needs ~360px; stretched across a desktop form it looked broken.
+  datePopover: {
+    width: '100%',
+    maxWidth: 360,
+    alignSelf: 'flex-start',
   },
   title: {
     fontSize: theme.fontSize.xxl,

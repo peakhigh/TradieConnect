@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { theme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -30,6 +31,24 @@ import {
   markRoomRead,
   getChatRoom,
 } from '../../services/chatService';
+import { fetchMessagesBefore } from '../../services/chatHistoryService';
+
+/** Messages per page: the live listener's window and each older page. */
+const PAGE_SIZE = 50;
+
+/**
+ * Merge messages by id (incoming wins) and sort newest first. Messages that
+ * fall out of the live listener's window when new ones arrive stay in the
+ * list, so paging back never leaves a gap or a duplicate.
+ */
+function mergeMessages(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const m of prev) byId.set(m.id, m);
+  for (const m of incoming) byId.set(m.id, m);
+  return Array.from(byId.values()).sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)
+  );
+}
 
 export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
   chatRoomId?: string;
@@ -45,6 +64,13 @@ export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
   const [sending, setSending] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [viewerImage, setViewerImage] = useState<string | null>(null);
+  // Paging back through older messages.
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [earlierError, setEarlierError] = useState(false);
+  const loadingEarlierRef = useRef(false);
+  const roomRef = useRef(chatRoomId);
+  roomRef.current = chatRoomId;
   const flatListRef = useRef<FlatList>(null);
   const receiverRef = useRef<{ receiverId: string; receiverName: string }>({ receiverId: '', receiverName: otherPartyName || '' });
 
@@ -77,22 +103,55 @@ export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
     markRoomRead(chatRoomId, viewerType).catch(() => {});
   }, [myUnread]);
 
-  // Subscribe to messages.
+  // Subscribe to the newest messages (live). Older pages are merged in by
+  // loadEarlier; the live window only ever adds or updates messages.
   useEffect(() => {
+    setMessages([]);
+    setHasEarlier(false);
+    setEarlierError(false);
     if (!chatRoomId) {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    let first = true;
     const unsub = subscribeToMessages(
       chatRoomId,
       (msgs) => {
-        setMessages(msgs);
+        setMessages((prev) => mergeMessages(prev, msgs));
+        if (first) {
+          // A full first page means there may be older messages.
+          setHasEarlier(msgs.length >= PAGE_SIZE);
+          first = false;
+        }
         setLoading(false);
       },
-      () => setLoading(false)
+      () => setLoading(false),
+      PAGE_SIZE
     );
     return unsub;
   }, [chatRoomId]);
+
+  const loadEarlier = useCallback(async () => {
+    const roomId = chatRoomId;
+    if (!roomId || !hasEarlier || loadingEarlierRef.current || messages.length === 0) return;
+    const oldest = messages[messages.length - 1];
+    loadingEarlierRef.current = true;
+    setLoadingEarlier(true);
+    setEarlierError(false);
+    try {
+      const page = await fetchMessagesBefore(roomId, oldest.id, PAGE_SIZE);
+      if (roomRef.current !== roomId) return; // switched rooms meanwhile
+      setMessages((prev) => mergeMessages(prev, page.messages));
+      setHasEarlier(page.hasMore);
+    } catch (error) {
+      console.error('Error loading earlier messages:', error);
+      if (roomRef.current === roomId) setEarlierError(true);
+    } finally {
+      loadingEarlierRef.current = false;
+      setLoadingEarlier(false);
+    }
+  }, [chatRoomId, hasEarlier, messages]);
 
   const buildSender = () => ({
     senderId: user?.id || '',
@@ -268,6 +327,36 @@ export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
         inverted
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
+        // Inverted: the list's end is the top of the screen, so reaching
+        // it pages back. Older messages are appended to the data, which
+        // keeps the current scroll position.
+        onEndReached={() => { if (!earlierError) loadEarlier(); }}
+        onEndReachedThreshold={0.2}
+        ListFooterComponent={
+          loading ? null : hasEarlier ? (
+            <View style={styles.earlierRow}>
+              {loadingEarlier ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              ) : (
+                <TouchableOpacity
+                  testID="btn-load-earlier"
+                  accessibilityRole="button"
+                  accessibilityLabel="Load earlier messages"
+                  style={styles.earlierButton}
+                  onPress={loadEarlier}
+                >
+                  <Text style={styles.earlierButtonText}>
+                    {earlierError ? "Couldn't load. Try again" : 'Load earlier messages'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : messages.length > 0 ? (
+            <View style={styles.earlierRow}>
+              <Text style={styles.conversationStart}>Start of the conversation</Text>
+            </View>
+          ) : null
+        }
       />
 
       {/* Composer */}
@@ -481,6 +570,27 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 12,
+  },
+  earlierRow: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  earlierButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border.light,
+  },
+  earlierButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
+  conversationStart: {
+    fontSize: 12,
+    color: theme.colors.text.tertiary,
   },
   documentMessage: {
     flexDirection: 'row',

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { MessageCircle, FileText, Clock, CheckCircle2, Star, ChevronRight } from 'lucide-react-native';
+import { MessageCircle, FileText, Clock, CheckCircle2, Star, ChevronRight, Hammer, Plus } from 'lucide-react-native';
 import { theme } from '../../../theme/theme';
 import { toneColors, Tone } from '../../layout/tones';
-import { Card } from '../../layout';
+import { Card, Grid, StatTile, Badge } from '../../layout';
 import { SimpleButton as Button } from '../../UI/SimpleButton';
 import { formatCurrency, formatTimeAgo } from '../../../utils/helpers';
-import { AttentionItem, AttentionKind, JobView, JobStage, priceRange } from './jobModel';
+import { AttentionItem, AttentionKind, JobView, JobStage, priceRange, STAGE_LABELS, STAGE_ORDER } from './jobModel';
 
 export interface JobHandlers {
   onOpen: (job: JobView) => void;
@@ -166,6 +166,59 @@ export function JobRow({
   );
 }
 
+const STAGE_TILE: Record<JobStage, { icon: any; tone: Tone }> = {
+  quotes: { icon: FileText, tone: 'accent' },
+  progress: { icon: Hammer, tone: 'brand' },
+  waiting: { icon: Clock, tone: 'neutral' },
+  done: { icon: CheckCircle2, tone: 'success' },
+};
+
+/**
+ * One tile per stage with its count. Tapping a tile shows that stage's jobs
+ * below (keeps the old chip-stage-* test IDs).
+ */
+export function StageTiles({
+  counts, current, onPick, doneLabel,
+}: { counts: Record<JobStage, number>; current: JobStage; onPick: (s: JobStage) => void; doneLabel?: string }) {
+  return (
+    <Grid columns={{ phone: 2, desktop: 4 }} gap={12} style={styles.tiles}>
+      {STAGE_ORDER.map((stage) => {
+        const on = stage === current;
+        return (
+          <View key={stage} style={[styles.tileWrap, on && styles.tileWrapOn]} accessibilityState={{ selected: on }}>
+            <StatTile
+              label={STAGE_LABELS[stage]}
+              value={stage === 'done' && doneLabel ? doneLabel : counts[stage]}
+              icon={STAGE_TILE[stage].icon}
+              tone={STAGE_TILE[stage].tone}
+              onPress={() => onPick(stage)}
+              testID={`chip-stage-${stage}`}
+            />
+          </View>
+        );
+      })}
+    </Grid>
+  );
+}
+
+/** Dashed "add" tile that ends a grid of job cards. */
+export function NewJobTile({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ hovered }: any) => [styles.newTile, hovered && styles.newTileHover]}
+      accessibilityRole="button"
+      testID="btn-new-job-tile"
+    >
+      <View style={styles.newTileIcon}>
+        <Plus size={22} color={theme.colors.primary} />
+      </View>
+      <Text style={styles.newTileTitle}>Post another job</Text>
+      <Text style={styles.newTileText}>Free to post. Local tradies send quotes.</Text>
+    </Pressable>
+  );
+}
+
 const STEPS = ['Posted', 'Quotes', 'Hired', 'Done'];
 const STEP_INDEX: Record<JobStage, number> = { waiting: 0, quotes: 1, progress: 2, done: 3 };
 
@@ -196,18 +249,22 @@ const QUOTE_PREVIEW = 3;
 export function JobCard({ job, handlers }: { job: JobView; handlers: JobHandlers }) {
   const needsYou = job.unread > 0 || job.stage === 'quotes' || job.stale;
   return (
-    <Card style={[styles.jobCard, needsYou && styles.jobCardFlag]} testID={`card-job-${job.id}`}>
+    <Card style={styles.jobCard} testID={`card-job-${job.id}`}>
       <View style={styles.cardHead}>
-        <Pressable onPress={() => handlers.onOpen(job)} accessibilityRole="link" style={styles.flex}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{job.trade}</Text>
-          <Text style={styles.rowDetail}>
-            Posted {formatTimeAgo(job.createdAt)}{job.postcode ? ` · ${job.postcode}` : ''}
-          </Text>
-        </Pressable>
-        <Pressable onPress={() => handlers.onOpen(job)} hitSlop={8} accessibilityRole="link">
+        <View style={styles.flex}>
+          {needsYou ? <Badge label="Needs you" tone="accent" dot /> : <Badge label={STAGE_LABELS[job.stage]} tone="neutral" />}
+        </View>
+        <Pressable onPress={() => handlers.onOpen(job)} hitSlop={8} accessibilityRole="link" style={styles.viewLinkRow}>
           <Text style={styles.viewLink}>View job</Text>
+          <ChevronRight size={15} color={theme.colors.primary} />
         </Pressable>
       </View>
+      <Pressable onPress={() => handlers.onOpen(job)} accessibilityRole="link">
+        <Text style={styles.cardTitle} numberOfLines={1}>{job.trade}</Text>
+        <Text style={styles.rowDetail}>
+          Posted {formatTimeAgo(job.createdAt)}{job.postcode ? ` · ${job.postcode}` : ''}
+        </Text>
+      </Pressable>
       {job.description ? <Text style={styles.cardDesc} numberOfLines={2}>{job.description}</Text> : null}
 
       <StageProgress stage={job.stage} />
@@ -250,6 +307,7 @@ export function JobCard({ job, handlers }: { job: JobView; handlers: JobHandlers
         </View>
       ) : null}
 
+      <View style={styles.spacer} />
       <View style={styles.cardActions}>
         {job.stage === 'quotes' ? (
           <Button title="Compare & hire" onPress={() => handlers.onCompare(job)} size="small" testID={`btn-compare-${job.id}`} />
@@ -325,11 +383,12 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: 11, color: theme.colors.text.tertiary, marginTop: 6 },
   stepLabelCurrent: { fontWeight: '800', color: theme.colors.text.primary },
 
-  jobCard: { marginBottom: 14 },
-  jobCardFlag: { borderLeftWidth: 4, borderLeftColor: theme.colors.accent },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  cardTitle: { fontSize: theme.fontSize.lg, fontWeight: '800', color: theme.colors.text.primary },
-  viewLink: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.primary, paddingTop: 3 },
+  jobCard: { height: '100%', borderRadius: 18 },
+  spacer: { flexGrow: 1 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.text.primary, letterSpacing: -0.3 },
+  viewLinkRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  viewLink: { fontSize: theme.fontSize.sm, fontWeight: '700', color: theme.colors.primary },
   cardDesc: { fontSize: theme.fontSize.sm, lineHeight: 20, color: theme.colors.text.secondary, marginTop: 8 },
   note: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, marginTop: 12, lineHeight: 20 },
   quoteList: { marginTop: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border.light, overflow: 'hidden' },
@@ -338,5 +397,18 @@ const styles = StyleSheet.create({
   quotePrice: { fontSize: theme.fontSize.md, fontWeight: '800', color: theme.colors.text.primary },
   moreQuotes: { fontSize: theme.fontSize.xs, color: theme.colors.text.tertiary, paddingHorizontal: 12, paddingBottom: 10 },
   hiredRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: theme.colors.surfaceSecondary },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+
+  tiles: { marginBottom: 20 },
+  tileWrap: { flex: 1, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
+  tileWrapOn: { borderColor: theme.colors.primary },
+
+  newTile: {
+    height: '100%', minHeight: 180, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed',
+    borderColor: theme.colors.border.medium, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 6,
+  },
+  newTileHover: { borderColor: theme.colors.primary, backgroundColor: theme.colors.surface },
+  newTileIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primaryLight, marginBottom: 6 },
+  newTileTitle: { fontSize: theme.fontSize.md, fontWeight: '800', color: theme.colors.text.primary },
+  newTileText: { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary, textAlign: 'center' },
 });
