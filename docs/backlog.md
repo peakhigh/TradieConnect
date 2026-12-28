@@ -30,7 +30,8 @@ Add items as they come up; tick them off (`[x]`) when done, with the commit.
 ## Product questions
 
 - [ ] **Reporting v2: postcode dataset.** "Where to expand" (R4) and the city/region level need a real Australian postcode list with coordinates and regions (e.g. ABS correspondence files). Which source, and is attribution OK? _(see docs/tradie-reporting-v2.md §8)_
-- [ ] **Reporting v2: turn on in production.** It's built and tested on the emulator; production needs a functions + indexes deploy, the backfill, and the switch. Steps in docs/tradie-reporting-v2.md.
+- [ ] **Old test data in production.** Production holds 56 jobs (34 expired, 22 assigned) and 339 quotes from Sep 2025, marked `mock: true` and in an old layout (`requestId`, status `pending`). They don't show up in the reports. Keep or delete?
+- [ ] **Postcodes are Australian-only.** Jobs, reports and states assume 4-digit Australian postcodes. For a global app: store a country with each postcode, and get state/region/coordinates from one worldwide dataset (see the postcode-data question above).
 - [ ] **Refund after withdrawing.** If a tradie withdraws their own quote and the customer later cancels the job, the tradie still gets the $0.50 unlock fee back. Intended? _(found by F5)_
 
 ## Admin
@@ -93,7 +94,7 @@ Still open after checking `pending-tasks.md`, `roadmap.md`, `tasks.md` and `task
 - [ ] **Two theme files** — `app/theme/theme.ts` and `app/theme/theme.js` both exist; imports of `theme/theme` can pick either.
 - [ ] **`(user as any)` casts** — 36 left in `app/`. Tighten the `User` / `Customer` / `Tradie` types.
 - [ ] **Marketing site** — only the in-app home page exists. No separate static site.
-- [ ] **Production matches the code** — hosting was deployed on 2026-12-28 (commit `0e4ffc8`) and indexes earlier; nobody has checked that rules and functions in production match the code. Reporting v2 functions are not deployed yet. Deploy only with approval.
+- [ ] **Production matches the code** — hosting was deployed on 2026-12-28 (commit `0e4ffc8`) and indexes earlier; nobody has checked that rules and functions in production match the code. Reporting v2 functions deployed 2026-12-28. Deploy only with approval.
 
 ### Testing
 

@@ -2,7 +2,7 @@
 
 Extends [tradie-reporting.md](tradie-reporting.md) (the area-level rollups that ship today). v2 adds what a tradie asks about **themselves**: where they stand in a postcode for a trade, why they lose jobs, and where to grow. Same rule as v1: **compute on write, read a handful of small docs**. No report ever scans `serviceRequests` or `quotes`.
 
-Status: **built (2026-12-28) except R4 and the city/region level**, which wait for a postcode dataset (§8). Off in production until `config/reporting.v2Enabled` is set to `true` (see "Turning it on" below). Tested by flow F6 and the emulator.
+Status: **live in production since 2026-12-28**, except R4 and the city/region level, which wait for a postcode dataset (§8). Switched on by `config/reporting.v2Enabled`. Tested by flow F6 and the emulator.
 
 ### What was built, and how it differs from the plan
 
@@ -14,12 +14,12 @@ Status: **built (2026-12-28) except R4 and the city/region level**, which wait f
 - **"Trades to learn"** lists every trade in the postcode, busiest per active tradie first.
 - **Not built: R4 Where to expand**, because the app only has exact centre points for 9 postcodes, so a "within 10 km" list would be wrong. It needs a real postcode-coordinates dataset.
 
-### Turning it on in production
+### Turning it on in production (done 2026-12-28)
 
-1. Deploy functions and indexes (`npm run deploy:functions`, `npm run deploy:indexes`).
-2. As admin, call `adminBackfillReportingV2` with `{ dryRun: true }`, check the counts, then with `{ dryRun: false }`.
-3. Call `adminBuildReportingV2` once (afterwards it runs nightly at 03:30).
-4. Create `config/reporting` with `{ v2Enabled: true, minJobs: 5, minQuotingTradies: 3, minRankTradies: 3, minLosses: 3 }`.
+1. `npm run deploy:functions` and `npm run deploy:indexes`.
+2. `node bin/data/reportingV2.js --project tradie-mate-f852a backfill` (dry run), then add `--apply`. It uses your gcloud login and writes report stats only.
+3. `node bin/data/reportingV2.js --project tradie-mate-f852a build` once (afterwards it runs nightly at 03:30).
+4. `node bin/data/reportingV2.js --project tradie-mate-f852a enable` (`--off` to hide it again), then deploy hosting.
 
 ---
 
