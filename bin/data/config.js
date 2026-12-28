@@ -70,6 +70,12 @@ module.exports = {
       'suburbStats',
       'tradeStats',
       'suburbAdjacency',
+      // Reporting v2
+      'tradieAreaStats',
+      'reportingJobFacts',
+      'leaderboards',
+      'regionStats',
+      'config',
     ],
   },
 };

@@ -113,6 +113,19 @@ In-app and push notification records.
 | read | boolean | |
 | timestamp | Timestamp | |
 
+### Reporting (server-written only; clients never read these directly)
+See `docs/tradie-reporting.md` (v1) and `docs/tradie-reporting-v2.md` (v2).
+
+| Collection | Doc ID | Notes |
+|------------|--------|-------|
+| `suburbTradeStats` | `{suburbKey}__{tradeKey}__{all \| YYYY-MM}` | Area × trade counters. `all` from rollups + nightly reconcile; months from the v2 triggers |
+| `suburbStats`, `tradeStats` | `…__all` | v1 rollups |
+| `tradieAreaStats` | `{tradieId}__pc-{postcode}__{tradeKey}__{YYYY-MM \| all}` | One tradie's unlocks, quotes, wins, losses, price gaps, earnings, refunds |
+| `reportingJobFacts` | `{serviceRequestId}` | Last contribution of a job to the stats above; the v2 triggers apply only the difference |
+| `leaderboards` | `pc-{postcode}__{tradeKey}__{month \| 90d \| all}` | Ranks only, built nightly; never returned with other tradies' names or figures |
+| `regionStats` | `{state-XXX \| au-AU}__{tradeKey}__{YYYY-MM \| all}` | State and Australia totals, built nightly |
+| `config/reporting` | `reporting` | `v2Enabled` switch and "not enough data" thresholds |
+
 ## Indexing Strategy
 
 Firestore queries that need composite indexes:

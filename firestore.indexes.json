@@ -493,6 +493,52 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "suburbTradeStats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "postcode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "period",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "suburbTradeStats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "postcode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "tradeKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "period",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "leaderboards",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "postcode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "window",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

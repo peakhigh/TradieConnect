@@ -3,7 +3,7 @@
  *
  *   npm run flows -- F1                 # click mode: press Next in the panel
  *   npm run flows -- F1 F2              # several flows in a row
- *   npm run flows -- all                # F1 to F5
+ *   npm run flows -- all                # F1 to F6
  *   npm run flows -- F1 --mode auto     # runs by itself, drops to click mode on a failure
  *   npm run flows -- F1 --from 4        # resume at step 4 in the existing tabs
  *   npm run flows -- F1 --reuse         # keep the tabs from the last run
@@ -26,8 +26,9 @@ import { f2 } from './f2-job-to-quote';
 import { f3 } from './f3-hire-and-chat';
 import { f4 } from './f4-finish-and-review';
 import { f5 } from './f5-money-and-edge-cases';
+import { f6 } from './f6-reports';
 
-const FLOWS: Record<string, Flow> = { F1: f1, F2: f2, F3: f3, F4: f4, F5: f5 };
+const FLOWS: Record<string, Flow> = { F1: f1, F2: f2, F3: f3, F4: f4, F5: f5, F6: f6 };
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const RESULTS = path.join(ROOT, 'e2e', 'flow-results');

@@ -14,6 +14,10 @@ Cloud Functions live in `/functions/src/` and handle all sensitive business logi
 | `rechargeWallet` | Add funds to tradie wallet | Yes |
 | `completeServiceRequest` | Mark done, update ratings | Yes (customer) |
 | `sendPushNotification` | Send FCM push to user | Yes |
+| `getTradieReportV2` | Reporting v2: standing, why I lose, trades in my postcode, state/AU totals, trend | Yes (tradie) |
+| `reportingOnRequestWrite` / `reportingOnQuoteWrite` | Triggers: keep `tradieAreaStats` and monthly area stats in step with each job | — |
+| `buildReportingV2Nightly` | Scheduled 03:30 Sydney: `leaderboards` and `regionStats` | — |
+| `adminBackfillReportingV2` / `adminBuildReportingV2` | Admin: backfill (dry run by default) / run the nightly build now | Yes (admin) |
 
 ## Calling from Client
 

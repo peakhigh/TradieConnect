@@ -1,5 +1,7 @@
 # Customer Module — Completion Task List
 
+> Superseded: open items moved to [backlog.md](backlog.md) on 2026-12-28. Kept for history.
+
 Derived from a code scan (June 2026). This is the work needed to finish the **customer** experience end-to-end across iOS, Android, and Web.
 
 Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
@@ -27,10 +29,10 @@ Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
 
 ## 1. Data Layer (blocking — fixes many screens)
 
-- [ ] `UserContext`: replace mock empty `quotes` with a real subscription — quotes across the customer's requests (collectionGroup or per-request), mapped to `Quote` type.
-- [ ] `UserContext`: wire `unreadMessageCount` to real unread (sum `unreadByCustomer` across `chatRooms` or notifications of type `chat_message`).
-- [ ] `UserContext`: remove the "Mock data for quotes and messages" block; document the new sources.
-- [ ] Confirm `Quote` shape used by dashboard (`quote.tradie.firstName`, `quote.amount`, `estimatedStartDate` as Date) matches Firestore quote docs (`totalPrice`, `tradieName`, Timestamps) — add a mapper.
+- [x] `UserContext`: replace mock empty `quotes` with a real subscription — quotes across the customer's requests (collectionGroup or per-request), mapped to `Quote` type.
+- [x] `UserContext`: wire `unreadMessageCount` to real unread (sum `unreadByCustomer` across `chatRooms` or notifications of type `chat_message`).
+- [x] `UserContext`: remove the "Mock data for quotes and messages" block; document the new sources.
+- [x] Confirm `Quote` shape used by dashboard (`quote.tradie.firstName`, `quote.amount`, `estimatedStartDate` as Date) matches Firestore quote docs (`totalPrice`, `tradieName`, Timestamps) — add a mapper.
 
 ## 2. Quote Acceptance & Decline (core marketplace flow)
 
@@ -42,40 +44,40 @@ Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
 
 ## 3. Request Detail & Lifecycle
 
-- [ ] `RequestDetailScreen` (or upgrade `RequestDetailsDrawer`): full request info + quotes list with per-quote accept/decline + status actions.
+- [x] `RequestDetailScreen` (or upgrade `RequestDetailsDrawer`): full request info + quotes list with per-quote accept/decline + status actions.
 - [x] **Complete job** flow: `CompleteJobModal` calls `completeServiceRequest`; rating form (1–5 + review) via cross-platform modal; surfaced from dashboard Active Jobs.
 - [x] **Cancel request** flow: guarded cross-platform confirm in dashboard.
 - [x] Rating submission writes rating + updates tradie aggregate (`completeServiceRequest` handles `ratings`/tradie rating).
-- [ ] History: tap a card → read-only `RequestDetailScreen`; ensure `rating`/`finalPrice` are surfaced in History.
+- [ ] History: tap a card → read-only `RequestDetailScreen`; ensure `rating`/`finalPrice` are surfaced in History. _(partly: price and rating shown; cards do not open the job)_
 
 ## 4. Messaging (consolidate)
 
-- [ ] Decide between `chat/ChatListScreen`+`ChatScreen` (keep) and `customer/MessagesScreen` (legacy) — **remove the duplicate** or merge useful bits.
-- [ ] Chat list: add filters (quote status, unread-only, trade/suburb) via right-slide `FilterDrawer` (see `chat-plan.md`).
-- [ ] Chat: render image messages as actual thumbnails (currently shows "📷 Photo attached" text) using `ImageViewer`.
-- [ ] Mark-as-read: drive unread badge from context so dashboard + nav reflect it live.
+- [x] Decide between `chat/ChatListScreen`+`ChatScreen` (keep) and `customer/MessagesScreen` (legacy) — **remove the duplicate** or merge useful bits.
+- [x] Chat list: add filters (quote status, unread-only, trade/suburb) via right-slide `FilterDrawer` (see `chat-plan.md`).
+- [x] Chat: render image messages as actual thumbnails (currently shows "📷 Photo attached" text) using `ImageViewer`.
+- [x] Mark-as-read: drive unread badge from context so dashboard + nav reflect it live.
 
 ## 5. Profile & Settings
 
-- [ ] Address book (saved addresses) for fast request posting + supplying on accept.
-- [ ] Notification preferences (chat/quotes toggles) → `users.notificationPrefs`.
-- [ ] Delete account flow (calls a Cloud Function to clean up data) with cross-platform confirm.
-- [ ] Wire the blank `Notifications`, `Settings`, `Help` placeholder screens (in `CustomerTabs`) or remove from nav until built.
+- [ ] Address book (saved addresses) for fast request posting + supplying on accept. _(partly: one saved address on the profile)_
+- [x] Notification preferences (chat/quotes toggles) → `users.notificationPrefs`.
+- [x] Delete account flow (calls a Cloud Function to clean up data) with cross-platform confirm.
+- [x] Wire the blank `Notifications`, `Settings`, `Help` placeholder screens (in `CustomerTabs`) or remove from nav until built.
 
 ## 6. Post Request polish
 
-- [ ] Verify multi-step UX + validation on web + native; confirm edit (`editRequestId`) prefills correctly.
-- [ ] Photo/voice capture verified on iOS, Android, Web (mock path via `EXPO_PUBLIC_USE_MOCKS`).
-- [ ] Ensure created request gets `intel_*` defaults + `tradesLower` + `searchKeywords` (backend `onServiceRequestCreated`).
+- [x] Verify multi-step UX + validation on web + native; confirm edit (`editRequestId`) prefills correctly.
+- [ ] Photo/voice capture verified on iOS, Android, Web (mock path via `EXPO_PUBLIC_USE_MOCKS`). _(partly: web covered by flow F2; native not verified; the mock path is obsolete)_
+- [x] Ensure created request gets `intel_*` defaults + `tradesLower` + `searchKeywords` (backend `onServiceRequestCreated`).
 
 ## 7. Notifications (customer-facing)
 
-- [ ] In-app notifications feed screen + unread badge (shared with tradie; see `notifications-plan.md`).
-- [ ] Tapping a `new_quote` / `quote_accepted` notification deep-links to the request/chat.
+- [x] In-app notifications feed screen + unread badge (shared with tradie; see `notifications-plan.md`).
+- [ ] Tapping a `new_quote` / `quote_accepted` notification deep-links to the request/chat. _(partly: works from the in-app feed; tapping a push only refreshes)_
 
 ## 8. QA / Definition of Done (customer)
 
-- [ ] Seeded data renders every customer screen (see `mock-data-and-scripts.md`).
-- [ ] Full flow works: post → receive quote → chat → accept → complete → rate.
-- [ ] All confirmations use cross-platform modal; drawers slide right.
-- [ ] Verified on iOS, Android, Web.
+- [x] Seeded data renders every customer screen (see `mock-data-and-scripts.md`).
+- [x] Full flow works: post → receive quote → chat → accept → complete → rate.
+- [x] All confirmations use cross-platform modal; drawers slide right.
+- [ ] Verified on iOS, Android, Web. _(partly: web only)_

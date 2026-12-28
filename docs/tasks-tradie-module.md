@@ -1,5 +1,7 @@
 # Tradie Module — Completion Task List
 
+> Superseded: open items moved to [backlog.md](backlog.md) on 2026-12-28. Kept for history.
+
 Derived from a code scan (June 2026). Work needed to finish the **tradie** experience end-to-end across iOS, Android, and Web.
 
 Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
@@ -27,9 +29,9 @@ Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
 
 ## 1. Dashboard (make it real)
 
-- [ ] Replace static stats with live data: active quotes, jobs won, total earnings, rating, wallet balance.
-- [ ] "Recent Activity" feed: latest unlocks, quotes submitted, accepted/rejected (read `quotes` + `walletTransactions`). Reuse a `getDashboardStats`-style callable (BuildOn pattern).
-- [ ] Wire the "Analytics" quick action → new `InsightsScreen`.
+- [x] Replace static stats with live data: active quotes, jobs won, total earnings, rating, wallet balance.
+- [x] "Recent Activity" feed: latest unlocks, quotes submitted, accepted/rejected (read `quotes` + `walletTransactions`). Reuse a `getDashboardStats`-style callable (BuildOn pattern).
+- [x] Wire the "Analytics" quick action → new `InsightsScreen`.
 - [ ] Low-wallet banner (dismissable) when balance < unlock cost.
 
 ## 2. Explorer (consolidate + verify)
@@ -51,23 +53,23 @@ Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
 ## 4. Wallet & Payments
 
 - [x] Amount picker for recharge ($5/$10/$20/$50 + custom, min $5) via cross-platform modal — was hardcoded $10.
-- [ ] Integrate real payment processor (Stripe) behind `rechargeWallet` (currently just credits) — documented integration point.
+- [x] Integrate real payment processor (Stripe) behind `rechargeWallet` (currently just credits) — documented integration point.
 - [x] Signup bonus + unlock debits show with correct labels.
 - [x] Recharge failure surfaces an inline error in the modal.
 
 ## 5. History
 
-- [ ] Split into tabs: **Quotes** (pending/quoted/accepted/rejected) and **Completed Jobs**.
-- [ ] Reconcile status vocabulary: quotes use `unlocked|quoted|accepted|rejected`; screen maps `pending→Quoted`. Align labels.
+- [x] Split into tabs: **Quotes** (pending/quoted/accepted/rejected) and **Completed Jobs**.
+- [x] Reconcile status vocabulary: quotes use `unlocked|quoted|accepted|rejected`; screen maps `pending→Quoted`. Align labels.
 - [ ] Completed jobs show final price + customer rating received.
 - [ ] Tap → request/quote detail (read-only) + link to chat.
 
 ## 6. Profile
 
 - [ ] Public profile preview (how customers see them: name, rating, trades, jobs).
-- [ ] Edit business details (business name, ABN, license, insurance).
-- [ ] Manage trades + service suburbs (multi-select) — feeds Explorer + reporting "my suburbs/my trades".
-- [ ] Notification prefs + delete account.
+- [ ] Edit business details (business name, ABN, license, insurance). _(partly: business name and licence editable; ABN and insurance only in onboarding)_
+- [x] Manage trades + service suburbs (multi-select) — feeds Explorer + reporting "my suburbs/my trades".
+- [x] Notification prefs + delete account.
 
 ## 7. Reporting & Insights (KEY SELLING FEATURE — see `tradie-reporting.md`)
 
@@ -77,23 +79,23 @@ Legend: `[ ]` todo · `[~]` exists but incomplete/stubbed · `[x]` done
 - [x] Cross-platform charts (`BarComparison`, `DonutShare`) using existing `react-native-svg` — no new lib.
 - [x] Screens: `InsightsScreen`, `SuburbRankingsScreen`, `SuburbDetailScreen`, `TradeOpportunityScreen`; added to `TradieTabs` + web sidebar.
 - [x] `suburbAdjacency` (seeded for dev) powering nearby-suburb reports.
-- [ ] Production `suburbAdjacency` builder from a real AU postcode dataset.
-- [ ] Monthly (`YYYY-MM`) period buckets + trend-over-time line charts (currently `all`-period only).
+- [ ] Production `suburbAdjacency` builder from a real AU postcode dataset. _(covered by tradie-reporting-v2.md, `postcodeNeighbours`)_
+- [ ] Monthly (`YYYY-MM`) period buckets + trend-over-time line charts (currently `all`-period only). _(covered by tradie-reporting-v2.md)_
 
 ## 8. Onboarding
 
-- [ ] Verify $10 signup bonus is credited (wallet txn type `bonus`) on completion.
-- [ ] Verify `onboardingCompleted: true` write routes user to `TradieTabs`.
-- [ ] Confirm trades + suburbs captured (drive Explorer + reporting).
+- [x] Verify $10 signup bonus is credited (wallet txn type `bonus`) on completion.
+- [x] Verify `onboardingCompleted: true` write routes user to `TradieTabs`.
+- [x] Confirm trades + suburbs captured (drive Explorer + reporting).
 
 ## 9. Notifications (tradie-facing)
 
-- [ ] Receive push + in-app for `new`-matching requests (optional), `quote_accepted`, `quote_rejected`, `chat_message`.
-- [ ] Deep-link from notification to chat/request.
+- [x] Receive push + in-app for `new`-matching requests (optional), `quote_accepted`, `quote_rejected`, `chat_message`.
+- [ ] Deep-link from notification to chat/request. _(partly: works from the in-app feed; tapping a push only refreshes)_
 
 ## 10. QA / Definition of Done (tradie)
 
-- [ ] Seeded data renders every tradie screen including reporting.
-- [ ] Full flow: browse → unlock (real $ deduct) → quote → chat → accepted → complete → rating received.
-- [ ] Reporting screens render with charts on iOS, Android, Web.
-- [ ] Legacy `ServiceRequestExplorer` removed; no mock wallet anywhere.
+- [x] Seeded data renders every tradie screen including reporting.
+- [x] Full flow: browse → unlock (real $ deduct) → quote → chat → accepted → complete → rating received.
+- [ ] Reporting screens render with charts on iOS, Android, Web. _(partly: web only)_
+- [x] Legacy `ServiceRequestExplorer` removed; no mock wallet anywhere.

@@ -95,6 +95,23 @@ export class Actor {
   }
 
   /** True if a visible element with this testID is on the page right now. */
+  /** innerText of the visible element with this test ID ('' when missing). */
+  async text(testId: string): Promise<string> {
+    return this.eval<string>(`(() => { const el = ${visibleJs(testId)}; return el ? el.innerText : ''; })()`).catch(() => '');
+  }
+
+  /** Wait until the visible element's text passes `test`; returns that text. */
+  async waitText(testId: string, test: (t: string) => boolean, label: string, timeoutMs = 20_000): Promise<string> {
+    const end = Date.now() + timeoutMs;
+    let last = '';
+    while (Date.now() < end) {
+      last = await this.text(testId);
+      if (last && test(last)) return last;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    throw new Error(`timed out waiting for ${label}; ${testId} shows "${last.replace(/\s+/g, ' ').slice(0, 120)}"`);
+  }
+
   async has(testId: string): Promise<boolean> {
     return this.eval<boolean>(`!!(${visibleJs(testId)})`).catch(() => false);
   }

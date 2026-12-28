@@ -1,5 +1,7 @@
 # Delivery Roadmap — Phased Plan
 
+> Superseded: open items moved to [backlog.md](backlog.md) on 2026-12-28. Kept for history.
+
 A dependency-aware sequencing of the work in `tasks-customer-module.md`, `tasks-tradie-module.md`, and `tasks-app-common.md`. Phases are ordered so each builds on real, working functionality from the previous one. We deliver incrementally — not everything ships day one, and unbuilt features are simply absent from the UI, never faked (see `no-mock-rule.md`).
 
 Legend: `[ ]` todo · `[~]` partial/exists · `[x]` done · **(C)** customer · **(T)** tradie · **(A)** app-common
@@ -109,8 +111,8 @@ Goal: admin tooling, real payments, security, deploy. Depends on prior phases.
 - [x] (A) Rewrote `firestore.rules`: auth-gated, money/CF-only collections read-only to clients, default-deny (replaced the open `allow if true`). Needs `deploy:rules` + a test pass before production.
 - [~] (A) Migration `intel_*`/`tradesLower`/`searchKeywords`: seed writes all fields; a prod backfill script is a documented follow-up (couldn't validate vs prod). Index pruning deferred (removing a live index is risky).
 - [x] (A) Seed: added admin user + 2 pending tradies + `isApproved`/`signupBonusGranted` so admin flows have real data.
-- [ ] (A) Full QA pass on seeded data across iOS/Android/Web; verify empty states after `clean:all` (needs your running emulator/devices).
-- [ ] (A) Deploy: `deploy:indexes`, `deploy:rules`, `deploy:functions`, `deploy:hosting` (needs Firebase credentials — run when ready).
+- [ ] (A) Full QA pass on seeded data across iOS/Android/Web; verify empty states after `clean:all` (needs your running emulator/devices). _(partly: web covered by Playwright + flows F1–F5; native and empty states not done)_
+- [ ] (A) Deploy: `deploy:indexes`, `deploy:rules`, `deploy:functions`, `deploy:hosting` (needs Firebase credentials — run when ready). _(partly: indexes were deployed; whether rules/functions/hosting match the code is not checked)_
 
 **Exit criteria:** Admin operational, real recharges, rules/indexes deployed, full cross-platform QA green.
 

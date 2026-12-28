@@ -29,6 +29,8 @@ Add items as they come up; tick them off (`[x]`) when done, with the commit.
 
 ## Product questions
 
+- [ ] **Reporting v2: postcode dataset.** "Where to expand" (R4) and the city/region level need a real Australian postcode list with coordinates and regions (e.g. ABS correspondence files). Which source, and is attribution OK? _(see docs/tradie-reporting-v2.md §8)_
+- [ ] **Reporting v2: turn on in production.** It's built and tested on the emulator; production needs a functions + indexes deploy, the backfill, and the switch. Steps in docs/tradie-reporting-v2.md.
 - [ ] **Refund after withdrawing.** If a tradie withdraws their own quote and the customer later cancels the job, the tradie still gets the $0.50 unlock fee back. Intended? _(found by F5)_
 
 ## Admin
@@ -37,8 +39,8 @@ _(nothing yet)_
 
 ## Testing / flow runner
 
-- [ ] F6 (reports) waits for reporting v2.
 - [ ] Extend the flows to the iOS and Android emulators.
+- [ ] **Check the current app on iOS and Android.** Not done since the redesign: the Android emulator is shared with other projects, the installed Android build is from 3 Nov (SDK 58 copy), no iOS simulator has the app, and native builds can exceed Laptop Guard's 4 GB limit. Needs a planned session.
 
 ---
 
@@ -51,3 +53,48 @@ _(nothing yet)_
 - [ ] Unused `nativewind` / `tailwind` packages still in `package.json`.
 - [ ] Other projects' Storage emulators share macOS's temp folder (`$TMPDIR/firebase/storage`) and can wipe each other's files. TradieConnect now uses its own (`.emulator-tmp/`); do the same in buildon, educator, tripsNtrucks, olx-clone.
 - [ ] Ports: olx-clone still uses Firebase's default helper ports, and the copies (`TradieConnect-sdk58`, `educator-native`) share their original's ports. See `../PORTS.md`.
+
+---
+
+## From the old task lists (checked against the code 2026-12-28)
+
+Still open after checking `pending-tasks.md`, `roadmap.md`, `tasks.md` and `tasks-*-module.md` against the code. Reporting items covered by [tradie-reporting-v2.md](tradie-reporting-v2.md) are left out.
+
+### Customer
+
+- [ ] **Open a job from History** — History cards show the price and rating, but tapping one does nothing. Open the read-only job page (and its chat). History also has no filters.
+- [ ] **Saved addresses** — the profile keeps one address. There's no list of saved addresses to pick from when posting a job or accepting a quote.
+
+### Tradie
+
+- [ ] **Low-balance banner** — show a warning the tradie can dismiss when their wallet is below one unlock fee.
+- [ ] **Quote start date picker** — Submit quote asks for the start date as typed text (`YYYY-MM-DD`). Use the shared date picker.
+- [ ] **My jobs: finished job details** — finished jobs show the quote amount only. Show the final price and the customer's rating, and let a card open the job and its chat.
+- [ ] **Public profile preview** — let a tradie see their profile the way customers see it.
+- [ ] **Edit ABN and insurance** — the profile edits business name, licence, trades and areas. ABN and insurance can only be set during onboarding.
+
+### Chat & notifications
+
+- [ ] **Tapping a push opens the right screen** — taps in the in-app feed go to the chat or job. Tapping a phone push (app closed or in the background) only refreshes. Handle both cold start and warm.
+- [ ] **Load earlier messages** — a chat shows only the latest 50 messages, with no way to scroll back further.
+- [ ] **SMS invites** — invite tradies who aren't on the app by SMS (BuildOn used MSG91; pick a provider that works in Australia).
+
+### Admin
+
+- [ ] **Full user and money screens** — the dashboard has approvals, recent users (with suspend) and totals. There's no searchable list of all users and no list of transactions.
+- [ ] **Activity feed** — no view of recent jobs, unlocks and payments across the platform.
+
+### Platform / infra
+
+- [ ] **Old `requestIntelligence` mentions** — the code uses flat `intel_*` fields, but `.kiro/steering/` (architecture-decisions, cloud-functions, common-tasks, data-model), `docs/index.html` and `firestore.rules` still describe the old collection.
+- [ ] **Backfill older production jobs** — no script fills `intel_*`, `tradesLower` and `searchKeywords` on jobs created before these fields existed (only the old `scripts/migrate-search-keywords.js`). Needed only if production has such jobs.
+- [ ] **App Check** — still commented out in `app/services/firebase.ts`. BuildOn's server-side query callable (which relies on it) is not ported either.
+- [ ] **One write trigger per collection** — idea from BuildOn: route all Firestore writes through one trigger instead of separate ones. Optional tidy-up.
+- [ ] **Two theme files** — `app/theme/theme.ts` and `app/theme/theme.js` both exist; imports of `theme/theme` can pick either.
+- [ ] **`(user as any)` casts** — 36 left in `app/`. Tighten the `User` / `Customer` / `Tradie` types.
+- [ ] **Marketing site** — only the in-app home page exists. No separate static site.
+- [ ] **Production matches the code** — hosting was deployed on 2026-12-28 (commit `0e4ffc8`) and indexes earlier; nobody has checked that rules and functions in production match the code. Reporting v2 functions are not deployed yet. Deploy only with approval.
+
+### Testing
+
+- [ ] **Empty screens** — check every screen with no data (after `npm run clean`), for both roles.

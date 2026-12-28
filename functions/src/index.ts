@@ -40,3 +40,7 @@ export {
   getNearbySuburbReport,
 } from './modules/reporting/read';
 export { reconcileReportingRollups } from './modules/reporting/reconcile';
+// Reporting v2 (docs/tradie-reporting-v2.md): per-tradie stats, ranks, region totals.
+export { reportingOnRequestWrite, reportingOnQuoteWrite, adminBackfillReportingV2 } from './modules/reporting/v2/sync';
+export { buildReportingV2Nightly, adminBuildReportingV2 } from './modules/reporting/v2/nightly';
+export { getTradieReportV2 } from './modules/reporting/v2/read';

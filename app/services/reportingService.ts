@@ -5,6 +5,9 @@ import {
   TradeStat,
   NearbySuburbRow,
   RankSortBy,
+  ReportLevel,
+  ReportWindow,
+  TradieReportV2,
 } from '../types/reporting';
 
 /** Tradie's own suburbs x trades performance grid. */
@@ -71,4 +74,17 @@ export async function getNearbySuburbReport(
     limit,
   });
   return res.rows || [];
+}
+
+/** Reporting v2: standing, why I lose, trades to learn, big picture, trend. */
+export async function getTradieReportV2(input: {
+  trade: string;
+  level: ReportLevel;
+  postcode?: string;
+  state?: string;
+  window: ReportWindow;
+  rankBy: 'money' | 'jobs';
+  trend?: boolean;
+}): Promise<TradieReportV2> {
+  return runCloudFunction<TradieReportV2>('getTradieReportV2', input);
 }

@@ -2,13 +2,9 @@ import { https } from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { applyRollupDelta } from '../reporting/rollups';
+import { COMMISSION_RATE } from './commission';
 
 const db = admin.firestore();
-
-// Platform commission taken from each completed job's value (mirrors
-// appConfig.pricing.commissionRate = 0.05). Kept here as the server source of
-// truth since Cloud Functions can't import the client appConfig.
-const COMMISSION_RATE = 0.05;
 
 interface CompleteServiceData {
   serviceRequestId: string;

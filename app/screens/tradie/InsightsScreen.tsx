@@ -13,6 +13,7 @@ import { SuburbTradeStat } from '../../types/reporting';
 import { BarComparison } from '../../components/reports/BarComparison';
 import { DonutShare } from '../../components/reports/DonutShare';
 import { SuburbStatRow } from '../../components/reports/SuburbStatRow';
+import { StandingReport } from '../../components/reports/StandingReport';
 import { TrendingUp, BarChart3, MapPin, Lightbulb, Briefcase, DollarSign } from 'lucide-react-native';
 
 export default function InsightsScreen() {
@@ -112,6 +113,9 @@ export default function InsightsScreen() {
         <PageHeader title="Market insights" subtitle="How your trades and suburbs are performing." />
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        {/* Reporting v2: personal standing (hidden while switched off) */}
+        <StandingReport trades={trades} postcodes={user?.interestedSuburbs || []} />
 
         {/* Headline stats */}
         <Grid columns={{ phone: 3 }} gap={10} style={styles.statsRow}>

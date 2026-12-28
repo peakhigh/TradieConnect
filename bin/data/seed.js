@@ -134,6 +134,12 @@ async function seed() {
     updatedAt: Timestamp.now(),
   });
 
+  // Reporting v2 switch + thresholds (read by the getTradieReportV2 function).
+  // Off by default in production until this doc is created there.
+  await setDoc(doc(db, 'config', 'reporting'), {
+    v2Enabled: true, minJobs: 5, minQuotingTradies: 3, minRankTradies: 3, minLosses: 3,
+  });
+
   // A couple of pending (unapproved) tradies so the admin has approvals to action.
   for (let p = 1; p <= 2; p++) {
     await setDoc(doc(db, 'users', `tradie_pending_${p}`), {

@@ -2,7 +2,24 @@
 
 Extends [tradie-reporting.md](tradie-reporting.md) (the area-level rollups that ship today). v2 adds what a tradie asks about **themselves**: where they stand in a postcode for a trade, why they lose jobs, and where to grow. Same rule as v1: **compute on write, read a handful of small docs**. No report ever scans `serviceRequests` or `quotes`.
 
-Status: **spec, not built.**
+Status: **built (2026-12-28) except R4 and the city/region level**, which wait for a postcode dataset (§8). Off in production until `config/reporting.v2Enabled` is set to `true` (see "Turning it on" below). Tested by flow F6 and the emulator.
+
+### What was built, and how it differs from the plan
+
+- **One mechanism for every event.** Instead of separate increments in unlock, quote, accept, complete and refund, two triggers (`reportingOnRequestWrite`, `reportingOnQuoteWrite`) recompute a job's whole contribution from the job and its quotes, and apply only the difference from the last one (stored in `reportingJobFacts`). It covers edits, withdrawals, declines, cancellations, expiry and deleted accounts too, it can't double-count, and running it over all jobs is the backfill (`adminBackfillReportingV2`, dry run by default).
+- **Monthly buckets** go on `suburbTradeStats` only (what the reports read). The `all` docs keep their v1 keys, so the `pc-` prefix rename wasn't needed.
+- **Gap fields** are flat: `gapLt5`, `gap5to10`, `gap10to20`, `gapGt20`, `cheaperButLost`.
+- **Rank by money** uses the value of jobs won (`wonValue`); earnings only arrive when a job is completed.
+- **State and Australia** come from Australia Post's postcode ranges, so they need no extra data. City/region waits for the ABS table.
+- **"Trades to learn"** lists every trade in the postcode, busiest per active tradie first.
+- **Not built: R4 Where to expand**, because the app only has exact centre points for 9 postcodes, so a "within 10 km" list would be wrong. It needs a real postcode-coordinates dataset.
+
+### Turning it on in production
+
+1. Deploy functions and indexes (`npm run deploy:functions`, `npm run deploy:indexes`).
+2. As admin, call `adminBackfillReportingV2` with `{ dryRun: true }`, check the counts, then with `{ dryRun: false }`.
+3. Call `adminBuildReportingV2` once (afterwards it runs nightly at 03:30).
+4. Create `config/reporting` with `{ v2Enabled: true, minJobs: 5, minQuotingTradies: 3, minRankTradies: 3, minLosses: 3 }`.
 
 ---
 

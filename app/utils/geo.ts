@@ -155,3 +155,21 @@ export function postcodeDistanceKm(
   if (!from || !to) return null;
   return haversineKm(from, to);
 }
+
+/**
+ * State for an Australian postcode, from Australia Post's fixed ranges.
+ * Mirrors functions/src/modules/reporting/v2/common.ts (stateOfPostcode).
+ */
+export function stateOfPostcode(postcode?: string | null): string | null {
+  const n = Number(String(postcode || '').trim());
+  if (!Number.isInteger(n) || n <= 0) return null;
+  if ((n >= 200 && n <= 299) || (n >= 2600 && n <= 2618) || (n >= 2900 && n <= 2920)) return 'ACT';
+  if ((n >= 1000 && n <= 2599) || (n >= 2619 && n <= 2899) || (n >= 2921 && n <= 2999)) return 'NSW';
+  if ((n >= 3000 && n <= 3999) || (n >= 8000 && n <= 8999)) return 'VIC';
+  if ((n >= 4000 && n <= 4999) || (n >= 9000 && n <= 9999)) return 'QLD';
+  if (n >= 5000 && n <= 5999) return 'SA';
+  if (n >= 6000 && n <= 6999) return 'WA';
+  if (n >= 7000 && n <= 7999) return 'TAS';
+  if (n >= 800 && n <= 999) return 'NT';
+  return null;
+}
