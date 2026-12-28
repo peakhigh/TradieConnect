@@ -26,10 +26,12 @@ Add items as they come up; tick them off (`[x]`) when done, with the commit.
 - [ ] **Dashboard redesign** — follow the design rules above.
 - [ ] **My jobs: "Completed Jobs" tab also holds jobs still in progress.** A job the tradie has just won (not finished) is listed under "Completed Jobs". Needs its own "Won / In progress" place. _(found by F3)_
 - [ ] **My jobs: contact details behind an extra click.** After being hired, the tradie must press "Show contact details" to see the address and phone. Show them straight away (fewer clicks). _(found by F3)_
+- [ ] **New jobs feed** — a full-screen, one-job-at-a-time feed of new matching jobs (phone first), opened from "N new jobs for you" on the dashboard. Up/down moves between jobs, left/right moves through each job, with Unlock & quote / Save / Share / Not for me (with undo). Explorer stays a list; filtered results get "View as cards". See [decisions.md](decisions.md) (2026-12-28).
 
 ## Product questions
 
-- [ ] **Reporting v2: postcode dataset.** "Where to expand" (R4) and the city/region level need a real Australian postcode list with coordinates and regions (e.g. ABS correspondence files). Which source, and is attribution OK? _(see docs/tradie-reporting-v2.md §8)_
+- [ ] **New jobs feed: photos before unlock, and the Message button.** Two open points in [decisions.md](decisions.md) (2026-12-28).
+- [ ] **Reporting v2: postcode dataset.** "Where to expand" (R4) and the city/region level need a postcode list with coordinates and regions. Suggested: GeoNames postal codes (CC BY 4.0, ~100 countries; covers the global need too), optionally ABS files for finer Australian regions. Confirm the source and the attribution line. _(see docs/tradie-reporting-v2.md §8)_
 - [ ] **Old test data in production.** Production holds 56 jobs (34 expired, 22 assigned) and 339 quotes from Sep 2025, marked `mock: true` and in an old layout (`requestId`, status `pending`). They don't show up in the reports. Keep or delete?
 - [ ] **Postcodes are Australian-only.** Jobs, reports and states assume 4-digit Australian postcodes. For a global app: store a country with each postcode, and get state/region/coordinates from one worldwide dataset (see the postcode-data question above).
 - [ ] **Refund after withdrawing.** If a tradie withdraws their own quote and the customer later cancels the job, the tradie still gets the $0.50 unlock fee back. Intended? _(found by F5)_

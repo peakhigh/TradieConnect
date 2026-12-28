@@ -104,4 +104,4 @@ If you start a long-running process yourself, stop it the way you started it (Ct
 
 ## Documentation
 
-Project docs live in `docs/`; `README.md` and `RUNNING.md` cover setup. Check them for existing decisions before implementing features.
+Project docs live in `docs/`; `README.md` and `RUNNING.md` cover setup. Product decisions are logged in `docs/decisions.md` and open work in `docs/backlog.md`. Check them before implementing features.
