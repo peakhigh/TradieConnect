@@ -145,12 +145,16 @@ export default function TradieHistoryScreen() {
           {/* Tabs */}
           <View style={styles.tabRow}>
             <TouchableOpacity
+              testID="tab-my-quotes"
+              accessibilityRole="tab"
               style={[styles.tabBtn, tab === 'quotes' && styles.tabBtnActive]}
               onPress={() => setTab('quotes')}
             >
               <Text style={[styles.tabText, tab === 'quotes' && styles.tabTextActive]}>Quotes</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              testID="tab-my-completed"
+              accessibilityRole="tab"
               style={[styles.tabBtn, tab === 'completed' && styles.tabBtnActive]}
               onPress={() => setTab('completed')}
             >
@@ -175,7 +179,7 @@ export default function TradieHistoryScreen() {
               const locationDisplay = quote.postcode || quote.suburb || '';
 
               return (
-                <View key={quote.id} style={styles.quoteCard}>
+                <View key={quote.id} testID={`my-quote-${quote.id}`} style={styles.quoteCard}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
                       <Text style={styles.tradeType}>{tradeDisplay}</Text>
@@ -214,7 +218,7 @@ export default function TradieHistoryScreen() {
                     const contact = contacts[quote.serviceRequestId];
                     if (!contact) {
                       return (
-                        <TouchableOpacity style={styles.editBtn} onPress={() => loadContact(quote.serviceRequestId)}>
+                        <TouchableOpacity testID={`btn-show-contact-${quote.id}`} accessibilityRole="button" style={styles.editBtn} onPress={() => loadContact(quote.serviceRequestId)}>
                           <Phone size={14} color={theme.colors.primary} />
                           <Text style={styles.editBtnText}>Show contact details</Text>
                         </TouchableOpacity>
@@ -240,11 +244,11 @@ export default function TradieHistoryScreen() {
 
                   {quote.status === 'quoted' && (
                     <View style={styles.actionRow}>
-                      <TouchableOpacity style={styles.editBtn} onPress={() => handleEdit(quote)}>
+                      <TouchableOpacity testID={`btn-edit-quote-${quote.id}`} accessibilityRole="button" style={styles.editBtn} onPress={() => handleEdit(quote)}>
                         <Pencil size={14} color={theme.colors.primary} />
                         <Text style={styles.editBtnText}>Edit</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.withdrawBtn} onPress={() => setWithdrawTarget(quote)}>
+                      <TouchableOpacity testID={`btn-withdraw-quote-${quote.id}`} accessibilityRole="button" style={styles.withdrawBtn} onPress={() => setWithdrawTarget(quote)}>
                         <XCircle size={14} color={theme.colors.error} />
                         <Text style={styles.withdrawBtnText}>Withdraw</Text>
                       </TouchableOpacity>
@@ -281,6 +285,8 @@ export default function TradieHistoryScreen() {
                 <Text style={styles.modalGoBackBtnText}>Go Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="btn-withdraw-confirm"
+                accessibilityRole="button"
                 style={styles.modalConfirmBtn}
                 onPress={confirmWithdraw}
                 disabled={busy}

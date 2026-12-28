@@ -227,6 +227,8 @@ export default function WalletScreen() {
                 const active = !customAmount.trim() && selectedAmount === amt;
                 return (
                   <TouchableOpacity
+                    testID={`chip-recharge-${amt}`}
+                    accessibilityRole="radio"
                     key={amt}
                     style={[styles.amountOption, active && styles.amountOptionActive]}
                     onPress={() => { setSelectedAmount(amt); setCustomAmount(''); setRechargeError(null); }}
@@ -239,6 +241,7 @@ export default function WalletScreen() {
 
             <Text style={styles.fieldLabel}>Or enter a custom amount</Text>
             <TextInput
+              testID="input-recharge-amount"
               style={styles.input}
               value={customAmount}
               onChangeText={(t) => { setCustomAmount(t); setRechargeError(null); }}

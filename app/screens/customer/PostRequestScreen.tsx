@@ -419,6 +419,7 @@ export default function PostRequestScreen() {
               name="description"
               render={({ field: { onChange, value } }) => (
                 <Input
+                  testID="input-job-description"
                   placeholder="Describe the work you need done..."
                   value={value}
                   onChangeText={(text: string) => {
@@ -466,6 +467,7 @@ export default function PostRequestScreen() {
             name="postcode"
             render={({ field: { onChange, value } }) => (
               <Input
+                testID="input-job-postcode"
                 placeholder="e.g. 2000"
                 value={value}
                 onChangeText={(text: string) => {
@@ -496,6 +498,9 @@ export default function PostRequestScreen() {
             {URGENCY_LEVELS.map((level) => (
               <TouchableOpacity
                 key={level.value}
+                testID={`btn-urgency-${level.value}`}
+                accessibilityRole="radio"
+                aria-checked={formData.urgency === level.value}
                 style={[
                   styles.urgencyButton,
                   formData.urgency === level.value && styles.selectedUrgencyButton

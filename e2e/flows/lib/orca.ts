@@ -40,6 +40,10 @@ function withFocus<T>(fn: () => Promise<T>): Promise<T> {
 
 const byTestId = (id: string) => `[data-testid="${id}"]`;
 
+/** JS expression: the first visible element with this testID, or undefined. */
+const visibleJs = (id: string) =>
+  `[...document.querySelectorAll(${JSON.stringify(byTestId(id))})].find((el) => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !el.closest('[aria-hidden="true"]'); })`;
+
 /** JS (page context) that finds the first *visible* element with this exact text and clicks its pressable ancestor. */
 const clickTextJs = (text: string) => `(() => {
   const want = ${JSON.stringify(text)};
@@ -80,14 +84,33 @@ export class Actor {
     await this.waitUntil(`!window.__flowOld && document.readyState === 'complete'`, 20_000, `page ${path} to load`);
   }
 
-  async tap(testId: string) {
-    await this.waitFor(testId);
-    await this.act(['browser', 'click', '--page', this.pageId, '--selector', byTestId(testId)]);
+  async tap(testId: string, timeoutMs = 15_000) {
+    const sel = await this.markVisible(testId, timeoutMs);
+    await this.act(['browser', 'click', '--page', this.pageId, '--selector', sel]);
   }
 
-  async fill(testId: string, value: string) {
-    await this.waitFor(testId);
-    await this.act(['browser', 'fill', '--page', this.pageId, '--selector', byTestId(testId), '--value', value]);
+  async fill(testId: string, value: string, timeoutMs = 15_000) {
+    const sel = await this.markVisible(testId, timeoutMs);
+    await this.act(['browser', 'fill', '--page', this.pageId, '--selector', sel, '--value', value]);
+  }
+
+  /** True if a visible element with this testID is on the page right now. */
+  async has(testId: string): Promise<boolean> {
+    return this.eval<boolean>(`!!(${visibleJs(testId)})`).catch(() => false);
+  }
+
+  /**
+   * The app keeps visited screens mounted but hidden, so a testID can match a
+   * hidden copy too. Tag the first *visible* match and return a selector for it.
+   */
+  private async markVisible(testId: string, timeoutMs: number): Promise<string> {
+    const tag = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    await this.waitUntil(
+      `(() => { const el = ${visibleJs(testId)}; if (!el) return false; el.setAttribute('data-flow-target', ${JSON.stringify(tag)}); return true; })()`,
+      timeoutMs,
+      `visible element ${testId}`,
+    );
+    return `[data-flow-target="${tag}"]`;
   }
 
   /** Click the visible element whose text is exactly `text` (for controls without a testID, e.g. dialog "OK"). */
@@ -100,9 +123,14 @@ export class Actor {
     throw new Error(`[${this.name}] no visible "${text}" to tap`);
   }
 
-  /** Wait until an element with this testID exists. */
+  /** Wait until a visible element with this testID is on the page. */
   async waitFor(testId: string, timeoutMs = 15_000) {
-    await this.waitUntil(`!!document.querySelector(${JSON.stringify(byTestId(testId))})`, timeoutMs, `element ${testId}`);
+    await this.waitUntil(`!!(${visibleJs(testId)})`, timeoutMs, `visible element ${testId}`);
+  }
+
+  /** Wait until no visible element with this testID is left. */
+  async waitGone(testId: string, timeoutMs = 15_000) {
+    await this.waitUntil(`!(${visibleJs(testId)})`, timeoutMs, `${testId} to go away`);
   }
 
   /** Wait until visible text on the page matches (string = contains, case-insensitive). */

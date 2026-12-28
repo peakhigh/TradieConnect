@@ -1,6 +1,6 @@
 /** Steps shared by many flows: sign out, sign up / sign in with phone OTP. */
 import { Actor } from './orca';
-import { otpCount, waitForOtp } from './emulator';
+import { otpCount, waitForOtp, query } from './emulator';
 
 /**
  * Sign this tab out completely. Loads a same-origin page that doesn't run the
@@ -79,3 +79,108 @@ export async function pickDateNextMonth(actor: Actor, pickerTestIdBase: string, 
   await actor.tap(`${pickerTestIdBase}-next`);
   await actor.tap(`${pickerTestIdBase}-day-${day}`);
 }
+
+/** Fail early with a clear message when a flow needs data from an earlier flow. */
+export function need(vars: Record<string, any>, keys: string[], from: string) {
+  const missing = keys.filter((k) => vars[k] == null);
+  if (missing.length) throw new Error(`Missing ${missing.join(', ')}: run ${from} first, or both together (npm run flows -- ${from} …)`);
+}
+
+/**
+ * Make sure this tab is signed in as `phone`. Fresh tabs start signed out, so
+ * a flow run on its own (F2 without F1 in the same run) signs in here.
+ */
+export async function ensureSignedIn(actor: Actor, phone: string) {
+  await actor.goto('/');
+  const current = await actor.eval<string>(`(JSON.parse(localStorage.getItem('tradieapp_user') || 'null') || {}).phoneNumber || ''`);
+  if (current === phone) return 'already signed in';
+  if (current) await signOut(actor);
+  await signIn(actor, phone);
+  return 'signed in';
+}
+
+/** Close an app dialog ("Success", "OTP Sent"…) if one is showing. */
+export async function dismissDialog(actor: Actor, timeoutMs = 6_000) {
+  await actor.tapText('OK', timeoutMs).catch(() => undefined);
+}
+
+/** Untick every selected trade chip (the dev autofill pre-selects some). */
+export async function clearTrades(actor: Actor) {
+  await actor.eval(`(() => {
+    document.querySelectorAll('[data-testid^="chip-trade-"][aria-checked="true"]').forEach((el) => {
+      const r = el.getBoundingClientRect(); if (r.width > 0) el.click();
+    });
+    return true;
+  })()`);
+}
+
+/**
+ * The web app opens the system file picker for uploads, which a script can't
+ * drive. Instead, the next picker this page opens receives a small generated
+ * PNG, exactly as if the user had chosen it.
+ */
+export async function preparePhoto(actor: Actor, name = 'flow-photo.png') {
+  await actor.eval(`new Promise((done) => {
+    const c = document.createElement('canvas'); c.width = 120; c.height = 90;
+    const g = c.getContext('2d'); g.fillStyle = '#f59e0b'; g.fillRect(0, 0, 120, 90);
+    g.fillStyle = '#0b2545'; g.font = 'bold 18px sans-serif'; g.fillText('FLOW', 34, 52);
+    c.toBlob((blob) => {
+      window.__flowNextFiles = [new File([blob], ${JSON.stringify(name)}, { type: 'image/png' })];
+      if (!window.__flowPickerPatched) {
+        window.__flowPickerPatched = true;
+        const realClick = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () {
+          if (this.type === 'file' && window.__flowNextFiles) {
+            const dt = new DataTransfer(); window.__flowNextFiles.forEach((f) => dt.items.add(f));
+            window.__flowNextFiles = null;
+            this.files = dt.files;
+            this.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+          }
+          return realClick.call(this);
+        };
+      }
+      done(true);
+    }, 'image/png');
+  })`);
+}
+
+export interface JobInput {
+  trade: string;        // e.g. 'Electrical'
+  description: string;  // include a unique word so it can be searched for
+  postcode: string;
+  urgency?: 'low' | 'medium' | 'high';
+  photo?: boolean;
+}
+
+/** Customer posts a job through the form. Returns the new job's id (from the data). */
+export async function postJob(actor: Actor, customerUid: string, job: JobInput): Promise<string> {
+  const token = job.description.toLowerCase().split(/[^a-z0-9]+/).find((w) => /\d/.test(w) && w.length > 5) || '';
+  await actor.goto('/post-request');
+  await actor.waitFor('btn-post-service-request', 20_000);
+  await clearTrades(actor);
+  await actor.tap(`chip-trade-${job.trade.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  await actor.fill('input-job-description-input', job.description);
+  await actor.fill('input-job-postcode-input', job.postcode);
+  await actor.tap(`btn-urgency-${job.urgency || 'medium'}`);
+  if (job.photo) {
+    await preparePhoto(actor);
+    await actor.tap('btn-upload-files');
+    await actor.see(/Photos & Documents \(1\//, 10_000);
+  }
+  await actor.tap('btn-post-service-request');
+  await actor.waitForPath((p) => p.startsWith('/dashboard'), 'the dashboard after posting', 40_000);
+  const filters: [string, 'EQUAL' | 'ARRAY_CONTAINS', string][] = [['customerId', 'EQUAL', customerUid]];
+  if (token) filters.push(['searchKeywords', 'ARRAY_CONTAINS', token]);
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const rows = await query('serviceRequests', filters);
+    const hit = rows.find((r) => r.description === job.description);
+    if (hit) return hit.id;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('the job was not saved');
+}
+
+/** A short unique word for this run, e.g. "flow3k9x2a", to search for. */
+export const uniqueWord = (prefix = 'flow') => `${prefix}${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 90 + 10)}`;

@@ -2,7 +2,7 @@
 
 A test harness that drives the real app in **Orca browser tabs**, one tab per user (for example customer and tradie side by side). It shows each step in an injected panel so a person can watch, pace, retry or skip. Later the same flows run on the iOS and Android emulators.
 
-Status: **built for web, flow F1 only.** Code in `e2e/flows/`.
+Status: **built for web, flows F1–F5.** Code in `e2e/flows/`.
 
 ## How to run
 
@@ -10,18 +10,27 @@ Needs the emulators (`npm run e2e:emulators`, seeded) and the web app on :8086 s
 
 ```bash
 npm run flows -- F1                # Click mode: press Next in the panel of the tab whose turn it is
+npm run flows -- F1 F2             # several flows in one run
+npm run flows -- all               # F1 to F5 in one run (about 2.5 minutes in Auto mode)
+npm run flows -- F3                # one flow on its own: reuses the accounts from the last run and signs them in
 npm run flows -- F1 --mode auto    # runs by itself; a failed step drops back to Click mode (Retry / Skip / Stop)
-npm run flows -- F1 --from 4       # start at step 4, reusing the phone numbers saved by the last run
-npm run flows -- tabs              # show the customer / tradie / admin tabs, creating any that are missing
+npm run flows -- F1 --from 4       # resume at step 4 in the existing tabs, reusing the last run's accounts
+npm run flows -- F1 --reuse        # keep the tabs from the last run instead of opening fresh ones
+npm run flows -- close             # close the runner's tabs
 npm run flows -- reset             # clean and reseed the emulators
 ```
 
-- The tab map lives in `e2e/flows/.tabs.json` (git-ignored). Each actor needs its own Orca browser profile, so sign-ins don't share storage. Missing tabs are created in a free `claude-pool-*` profile.
+- **Tabs:** the first flow of a run closes the tabs the runner opened last time and opens fresh ones, each in a brand-new isolated Orca browser profile (no leftover sign-ins). The second flow onwards reuses those tabs, reopening any that were closed. `--from` and `--reuse` keep the existing tabs.
+- The runner records its own tabs and profiles in `e2e/flows/.tabs.json` (git-ignored) and only ever closes or deletes those, never your tabs or another session's.
 - Each run writes `report.md` plus one screenshot per step to `e2e/flow-results/<flow>-<time>/` (git-ignored).
 - The panel's Auto/Click switch changes mode mid-run.
 - Gotchas found while building it:
   - Orca's tab switch plus action is serialised, because some commands act on the active tab.
   - Sign-out empties Firebase's auth store and never deletes the database: a deferred delete signs the next user out.
+  - The app keeps visited screens mounted but hidden, so taps and fills always target the *visible* element with a test ID.
+  - Uploads: the web app opens the system file picker, so the flow hands the page a generated PNG the next time a picker opens.
+  - The emulators use their own temp folder (`.emulator-tmp/`). The shared macOS temp folder was wiped by another project's Storage emulator, which crashed ours.
+  - F5 sets the tradie's wallet to $0.20 directly in the emulator (test setup only) to test the low-balance refusal.
 
 ---
 

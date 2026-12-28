@@ -279,6 +279,7 @@ export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
           <Paperclip size={20} color={theme.colors.text.secondary} />
         </TouchableOpacity>
         <TextInput
+          testID="input-chat-message"
           style={styles.input}
           value={newMessage}
           onChangeText={setNewMessage}
@@ -290,6 +291,9 @@ export default function ChatScreen({ chatRoomId, otherPartyName, embedded }: {
           returnKeyType="send"
         />
         <TouchableOpacity
+          testID="btn-send-message"
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
           style={[styles.sendButton, (!newMessage.trim() || sending) && styles.sendButtonDisabled]}
           onPress={handleSend}
           disabled={!newMessage.trim() || sending}

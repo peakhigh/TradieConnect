@@ -110,7 +110,7 @@ export default function ServiceRequestCard({
 
   return (
     <>
-      <View style={styles.card}>
+      <View style={styles.card} testID={`job-card-${request.id}`}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.leftInfo}>
@@ -241,6 +241,8 @@ export default function ServiceRequestCard({
                 <HelpCircle size={12} color="#6b7280" />
               </TouchableOpacity>
               <TouchableOpacity
+                testID={`btn-unlock-${request.id}`}
+                accessibilityRole="button"
                 style={styles.unlockButton}
                 onPress={handleUnlockPress}
               >
@@ -273,6 +275,8 @@ export default function ServiceRequestCard({
             </View>
 
             <TouchableOpacity
+              testID={`btn-submit-quote-${request.id}`}
+              accessibilityRole="button"
               style={styles.quoteButton}
               onPress={() => onSubmitQuote?.(request)}
             >
@@ -304,6 +308,8 @@ export default function ServiceRequestCard({
             </Text>
             <View style={styles.modalButtonRow}>
               <TouchableOpacity
+                testID="btn-unlock-cancel"
+                accessibilityRole="button"
                 style={styles.modalGoBackBtn}
                 onPress={() => setShowUnlockModal(false)}
                 activeOpacity={0.7}
@@ -312,6 +318,8 @@ export default function ServiceRequestCard({
                 <Text style={styles.modalGoBackBtnText}>Go Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="btn-unlock-confirm"
+                accessibilityRole="button"
                 style={[styles.modalConfirmBtn, unlocking && { opacity: 0.7 }]}
                 onPress={handleUnlockConfirm}
                 activeOpacity={0.7}

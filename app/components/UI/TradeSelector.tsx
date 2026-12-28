@@ -41,7 +41,7 @@ export const TradeSelector: React.FC<TradeSelectorProps> = ({ selectedTrades, on
               key={trade}
               testID={`chip-trade-${slug(trade)}`}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: isSelected }}
+              aria-checked={isSelected}
               style={[styles.tradeButton, isSelected && styles.tradeButtonSelected]}
               onPress={() => toggleTrade(trade)}
             >

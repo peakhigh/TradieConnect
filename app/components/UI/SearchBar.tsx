@@ -23,6 +23,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     <View style={styles.searchRow}>
       <View style={styles.searchInputContainer}>
         <Input
+          testID="input-search"
           placeholder={placeholder}
           value={searchInput}
           onChangeText={onSearchInputChange}
@@ -36,7 +37,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           </TouchableOpacity>
         ) : null}
       </View>
-      <TouchableOpacity style={styles.searchButton} onPress={onSearch}>
+      <TouchableOpacity testID="btn-search" accessibilityRole="button" accessibilityLabel="Search" style={styles.searchButton} onPress={onSearch}>
         <Search size={20} color={theme.colors.text.inverse} />
       </TouchableOpacity>
     </View>

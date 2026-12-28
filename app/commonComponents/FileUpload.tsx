@@ -449,6 +449,7 @@ export const FileUpload = forwardRef<FileUploadHandle, FileUploadProps>(({
     return (
       <View testID={testID} style={[styles.container, style]}>
         <TouchableOpacity
+          testID="btn-upload-files"
           style={[styles.webUploadButton, (isDisabled || isAtLimit) && styles.disabledButton]}
           onPress={pickImage}
           disabled={isDisabled || loading || isAtLimit}

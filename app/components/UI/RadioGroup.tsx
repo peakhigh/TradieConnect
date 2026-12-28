@@ -27,7 +27,7 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({ label, options, value, o
             key={option.value}
             testID={`option-${slug(option.label)}`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: value === option.value }}
+            aria-checked={value === option.value}
             style={styles.option}
             onPress={() => onValueChange(option.value)}
           >

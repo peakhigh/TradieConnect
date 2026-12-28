@@ -309,7 +309,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
               )}
 
               {isAssigned && (
-                <TouchableOpacity style={styles.completeBtn} onPress={() => setShowComplete(true)}>
+                <TouchableOpacity testID="btn-mark-complete" accessibilityRole="button" style={styles.completeBtn} onPress={() => setShowComplete(true)}>
                   <CheckCircle2 size={18} color="#FFF" />
                   <Text style={styles.completeBtnText}>Mark Job Complete</Text>
                 </TouchableOpacity>
@@ -339,7 +339,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                 </View>
               )}
               {(isOpenForQuotes || isAssigned) && (
-                <TouchableOpacity style={styles.cancelLink} onPress={() => setShowCancel(true)}>
+                <TouchableOpacity testID="btn-cancel-request" accessibilityRole="button" style={styles.cancelLink} onPress={() => setShowCancel(true)}>
                   <Text style={styles.cancelLinkText}>
                     {isAssigned ? 'Cancel Job' : 'Cancel Request'}
                   </Text>
@@ -398,6 +398,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                 return (
                   <View
                     key={quote.id}
+                    testID={`quote-card-${quote.id}`}
                     style={[styles.quoteCard, accepted && styles.quoteCardAccepted]}
                   >
                     <View style={styles.quoteHeader}>
@@ -454,6 +455,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                     {canAct && (
                       <View style={styles.actionRow}>
                         <TouchableOpacity
+                          testID={`btn-decline-quote-${quote.id}`}
+                          accessibilityRole="button"
                           style={styles.declineBtn}
                           onPress={() => {
                             setError(null);
@@ -462,7 +465,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                         >
                           <Text style={styles.declineBtnText}>Decline</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.acceptBtn} onPress={() => openAccept(quote)}>
+                        <TouchableOpacity testID={`btn-accept-quote-${quote.id}`} accessibilityRole="button" style={styles.acceptBtn} onPress={() => openAccept(quote)}>
                           <Text style={styles.acceptBtnText}>Accept Quote</Text>
                         </TouchableOpacity>
                       </View>
@@ -498,6 +501,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
             </Text>
 
             <TextInput
+              testID="input-accept-address"
               style={styles.input}
               placeholder="Job address"
               placeholderTextColor="#9CA3AF"
@@ -505,6 +509,7 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
               onChangeText={setAddress}
             />
             <TextInput
+              testID="input-accept-phone"
               style={styles.input}
               placeholder="Contact phone"
               placeholderTextColor="#9CA3AF"
@@ -522,6 +527,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                 <Text style={styles.modalGoBackBtnText}>Go Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="btn-accept-confirm"
+                accessibilityRole="button"
                 style={[styles.modalConfirmBtn, { backgroundColor: '#059669' }]}
                 onPress={handleAcceptConfirm}
                 disabled={busy === 'accept'}
@@ -565,6 +572,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                 <Text style={styles.modalGoBackBtnText}>Go Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="btn-decline-confirm"
+                accessibilityRole="button"
                 style={[styles.modalConfirmBtn, { backgroundColor: '#DC2626' }]}
                 onPress={handleDeclineConfirm}
                 disabled={busy === 'decline'}
@@ -617,6 +626,8 @@ export default function RequestDetailScreen({ requestId: requestIdProp, embedded
                 <Text style={styles.modalGoBackBtnText}>Go Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="btn-cancel-confirm"
+                accessibilityRole="button"
                 style={[styles.modalConfirmBtn, { backgroundColor: '#DC2626' }]}
                 onPress={handleCancelConfirm}
                 disabled={busy === 'cancel'}

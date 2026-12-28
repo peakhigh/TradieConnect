@@ -93,6 +93,7 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
 
     return (
       <TouchableOpacity
+        testID={`chat-row-${item.id}`}
         style={[styles.chatItem, activeRoom?.id === item.id && styles.chatItemActive]}
         onPress={() => handleOpenChat(item)}
         activeOpacity={0.7}
@@ -119,7 +120,7 @@ export default function ChatListScreen({ requestId }: ChatListScreenProps) {
             <View style={styles.previewRight}>
               <View style={[styles.statusDot, statusStyle(status)]} />
               {unread > 0 && (
-                <View style={styles.unreadBadge}>
+                <View style={styles.unreadBadge} testID={`chat-unread-${item.id}`}>
                   <Text style={styles.unreadText}>{unread}</Text>
                 </View>
               )}

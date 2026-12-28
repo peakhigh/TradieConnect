@@ -105,3 +105,47 @@ export function freshPhone(): string {
   const tail = String(Math.floor(Math.random() * 1e7)).padStart(7, '0');
   return `049${tail}`;
 }
+
+type Filter = [field: string, op: 'EQUAL' | 'ARRAY_CONTAINS', value: string];
+
+/** All docs in `collection` matching every filter (string values). */
+export async function query(collection: string, filters: Filter[], limit = 50): Promise<Record<string, any>[]> {
+  const fieldFilters = filters.map(([field, op, value]) => ({
+    fieldFilter: { field: { fieldPath: field }, op, value: { stringValue: value } },
+  }));
+  const res = await fetch(`${FS}:runQuery`, {
+    method: 'POST',
+    headers: OWNER,
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        where: fieldFilters.length === 1 ? fieldFilters[0] : { compositeFilter: { op: 'AND', filters: fieldFilters } },
+        limit,
+      },
+    }),
+  });
+  return (await res.json())
+    .filter((r: any) => r.document)
+    .map((r: any) => ({ id: r.document.name.split('/').pop(), ...decodeFields(r.document.fields || {}) }));
+}
+
+/** Docs in a subcollection, e.g. subDocs('chatRooms/abc', 'messages'). */
+export async function subDocs(parentPath: string, sub: string): Promise<Record<string, any>[]> {
+  const res = await fetch(`${FS}/${parentPath}/${sub}?pageSize=300`, { headers: OWNER });
+  const body = await res.json();
+  return (body.documents || []).map((d: any) => ({ id: d.name.split('/').pop(), ...decodeFields(d.fields || {}) }));
+}
+
+/**
+ * TEST SETUP ONLY (emulator): set number fields on a doc, e.g. to give a
+ * tradie a low wallet balance. Never used to fake the result of a step.
+ */
+export async function setNumbers(path: string, fields: Record<string, number>) {
+  const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&');
+  const body = { fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { doubleValue: v }])) };
+  const res = await fetch(`${FS}/${path}?${mask}`, { method: 'PATCH', headers: OWNER, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`could not update ${path}: ${res.status}`);
+}
+
+/** Round to cents for money comparisons. */
+export const cents = (n: number) => Math.round((n || 0) * 100) / 100;

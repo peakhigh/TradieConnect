@@ -129,3 +129,4 @@ GoogleService-Info.plist
 # Flow runner (local tab map + run reports)
 e2e/flows/.tabs.json
 e2e/flow-results/
+.emulator-tmp/
